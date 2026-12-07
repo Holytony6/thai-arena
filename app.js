@@ -1,7 +1,7 @@
 /* Thai Arena. Vanilla JS, no build step. */
 'use strict';
 (() => {
-const APP_V = '2.0.1';
+const APP_V = '2.0.2';
 const STARTER = 'Starter deck';
 
 /* ---------------- utils ---------------- */
@@ -568,7 +568,8 @@ function say(text) {
 /* ---------------- navigation ---------------- */
 const TABS = ['home', 'progress', 'quiz', 'words'];
 function show(id) {
-  CUR = id; document.body.dataset.screen = id;
+  CUR = id;
+  if (applyPendingUpdate()) return; document.body.dataset.screen = id;
   for (const s of $$('.scr')) s.classList.toggle('on', s.id === id);
   for (const b of $$('#tabs button')) b.classList.toggle('on', b.dataset.go === id);
   if (id === 'home') renderHome();
@@ -1111,6 +1112,40 @@ function renderDone(sum, ses) {
   $('#btnMissed').onclick = () => startSession({ keys: missed.map(e => e.k), len: Math.max(8, missed.length * 3) });
 }
 
+let updatePending = false, updateReloading = false;
+function applyPendingUpdate() {
+  if (!updatePending || updateReloading || CUR === 'play' || document.visibilityState === 'hidden') return false;
+  updateReloading = true;
+  saveStats(true);
+  location.reload();
+  return true;
+}
+function setupUpdates() {
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) {
+      updatePending = true;
+      if (!applyPendingUpdate()) toast('Update ready: it loads after this session.', 4000);
+    }
+    hadController = true;
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    let checking = false;
+    const check = async () => {
+      if (applyPendingUpdate() || checking || document.visibilityState === 'hidden' || navigator.onLine === false) return;
+      checking = true;
+      try { await reg.update(); } catch (_) { /* Offline: keep the installed app and words. */ }
+      finally { checking = false; }
+    };
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    window.addEventListener('online', check);
+    setInterval(check, 60000);
+    check();
+  }).catch(() => {});
+}
+
 /* ---------------- boot ---------------- */
 function init() {
   applySkin();
@@ -1119,14 +1154,7 @@ function init() {
   show('home');
   loadVoice(); if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { loadVoice(); if (CUR === 'settings') renderSettings(); };
   if (document.fonts && document.fonts.load) document.fonts.load('40px "Noto Sans Thai Looped"', 'ก').then(detectFonts, detectFonts); else detectFonts();
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-    let had = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (had) { if (CUR !== 'play') { saveStats(true); location.reload(); } else toast('Update ready: it loads after this session.', 4000); }
-      had = true;
-    });
-  }
+  setupUpdates();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   window.TPA = { V: () => V, S: () => S, ST: () => ST, HIST: () => HIST, state: () => state, Q: () => Q, SES: () => SES, STAR: () => STAR, SEL: () => SEL, startSession, answer, flip, grade, submitTyped, advance, finish, show, makeOptions, typedOk, quizPool, importVocab, mergeBackup };
 }

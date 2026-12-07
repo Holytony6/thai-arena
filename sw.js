@@ -1,5 +1,5 @@
 ﻿/* Offline cache. Bump VERSION on every deploy so phones pick up the new files. */
-const VERSION = 'tpa-2.0.1';
+const VERSION = 'tpa-2.0.2';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'vocab.js', 'manifest.webmanifest', 'NotoSansThai.woff2', 'NotoSansThaiLooped.woff2',
   'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png'];
 

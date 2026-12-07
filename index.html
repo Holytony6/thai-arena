@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en" data-skin="ella">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Thai Arena">
+<title>Thai Arena</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preload" href="NotoSansThai.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-screen="home">
+<div id="app">
+<div id="screens">
+
+<section id="home" class="scr on">
+  <header class="top"><h1>Thai Arena</h1><button class="icon" data-go="settings" aria-label="Settings">⚙︎</button></header>
+  <div class="body" id="homeBody"></div>
+</section>
+
+<section id="progress" class="scr">
+  <header class="top"><h1>Progress</h1></header>
+  <div class="body" id="progBody"></div>
+</section>
+
+<section id="quiz" class="scr">
+  <header class="top"><h1>Custom Quiz</h1><span class="cnt" id="quizCnt"></span></header>
+  <div class="body" id="quizBody"></div>
+  <div class="dock"><button class="go" id="btnStart">Start</button></div>
+</section>
+
+<section id="words" class="scr">
+  <header class="top"><h1>Words</h1><button class="txtbtn" id="wSelect">Select</button></header>
+  <div class="wtools">
+    <div class="seg cats" id="wCats"></div>
+    <input id="wSearch" type="search" placeholder="Search Thai, English or roman" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="chips" id="wFilt"></div>
+  </div>
+  <div class="wlist" id="wList"></div>
+  <div class="dock" id="wDock"><button class="go alt" id="wClear" hidden>Clear</button><button class="go" id="wGo">Practice</button></div>
+</section>
+
+<section id="settings" class="scr">
+  <header class="top"><button class="icon back" data-go="home" aria-label="Back">‹</button><h1>Settings</h1></header>
+  <div class="body" id="setBody"></div>
+</section>
+
+<section id="play" class="scr">
+  <div class="hud">
+    <button class="icon x" id="btnQuit" aria-label="End session">✕</button>
+    <span id="hProg"></span><span id="hScore" class="okc"></span><span id="hAcc"></span><span id="hStreak"></span><span id="hPerf" class="perf"></span>
+  </div>
+  <div class="tbar"><i id="tfill"></i></div>
+  <div class="stage" id="stage">
+    <div class="aimg" id="aImg"></div>
+    <div class="mtag" id="mTag"></div>
+    <div class="word" id="word"></div>
+    <button class="listen" id="listen" hidden aria-label="Play again">🔊</button>
+    <div class="hint" id="hint"></div>
+    <div class="reveal" id="reveal"></div>
+    <div class="cont" id="cont">Tap to continue</div>
+  </div>
+  <div class="answers" id="answers">
+    <button class="ans" data-i="0"><kbd>1</kbd><span class="ax"><span class="a1"></span><span class="a2"></span></span></button>
+    <button class="ans" data-i="1"><kbd>2</kbd><span class="ax"><span class="a1"></span><span class="a2"></span></span></button>
+    <button class="ans" data-i="2"><kbd>3</kbd><span class="ax"><span class="a1"></span><span class="a2"></span></span></button>
+    <button class="ans" data-i="3"><kbd>4</kbd><span class="ax"><span class="a1"></span><span class="a2"></span></span></button>
+  </div>
+  <div class="flash" id="flash" hidden>
+    <button class="ans show" id="fShow">Show answer</button>
+    <div class="fgrade" id="fGrade" hidden><button class="ans again" id="fAgain"><kbd>1</kbd>Again</button><button class="ans got" id="fGot"><kbd>2</kbd>Got it</button></div>
+  </div>
+  <form class="typer" id="typer" hidden autocomplete="off">
+    <input id="tIn" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+    <button class="go" id="tGo" type="submit">Check</button>
+  </form>
+</section>
+
+<section id="done" class="scr">
+  <header class="top"><h1>Results</h1></header>
+  <div class="body" id="doneBody"></div>
+  <div class="dock"><button class="go alt" id="btnMissed">Practice missed</button><button class="go" id="btnAgain">Again</button></div>
+</section>
+
+</div>
+<nav class="tabs" id="tabs">
+  <button data-go="home"><i>⌂</i>Home</button>
+  <button data-go="progress"><i>▤</i>Progress</button>
+  <button data-go="quiz"><i>✎</i>Custom Quiz</button>
+  <button data-go="words"><i>ก</i>Words</button>
+</nav>
+</div>
+<div id="toast" role="status"></div>
+<input type="file" id="fileVocab" accept=".csv,.tsv,.txt,.md,.markdown,.xlsx,.json" multiple hidden>
+<input type="file" id="fileBackup" accept=".json,application/json" hidden>
+<script src="vocab.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 /* Thai Arena. Vanilla JS, no build step. */
 'use strict';
 (() => {
-const APP_V = '2.0.2';
+const APP_V = '2.0.3';
 const STARTER = 'Starter deck';
 
 /* ---------------- utils ---------------- */
@@ -1151,7 +1151,18 @@ function init() {
   applySkin();
   rebuildVocab();
   bind();
-  show('home');
+  const openLinkedScreen = () => {
+    const screen = location.hash.slice(1);
+    if (CUR !== 'play') show(['home', 'words', 'settings', 'quiz', 'progress'].includes(screen) ? screen : 'home');
+  };
+  openLinkedScreen();
+  window.addEventListener('hashchange', openLinkedScreen);
+  document.addEventListener('keydown', ev => {
+    if (!ev.altKey || ev.ctrlKey || ev.metaKey || ev.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) || ev.target.isContentEditable || CUR === 'play') return;
+    const screen = { KeyH: 'home', KeyW: 'words', KeyS: 'settings' }[ev.code];
+    if (screen) { ev.preventDefault(); show(screen); }
+    else if (ev.code === 'KeyI') { ev.preventDefault(); show('settings'); $('#fileVocab').click(); }
+  });
   loadVoice(); if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { loadVoice(); if (CUR === 'settings') renderSettings(); };
   if (document.fonts && document.fonts.load) document.fonts.load('40px "Noto Sans Thai Looped"', 'ก').then(detectFonts, detectFonts); else detectFonts();
   setupUpdates();

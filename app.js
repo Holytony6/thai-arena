@@ -1,7 +1,7 @@
 /* Thai Arena. Vanilla JS, no build step. */
 'use strict';
 (() => {
-const APP_V = '2.0.0';
+const APP_V = '2.0.1';
 const STARTER = 'Starter deck';
 
 /* ---------------- utils ---------------- */
@@ -50,7 +50,7 @@ const STOP = new Set(['the', 'and', 'for', 'with', 'someone', 'something', 'that
 const DEFQ = { types: [], set: 'all', kind: 'meaning', fmt: 'mc', len: 25, diff: 'normal', hideEn: 0, hideRo: 0, listen: 0, timed: 0, timeSec: 5, auto: 1, hints: 0 };
 const DEF = {
   skin: 'ella', fbOk: 150, fbBad: 900, skip: 1, hud: 0, aBg: 1, aImg: 1, aHint: 1,
-  rcolor: 0, fontVar: 0, sound: 0, haptic: 0, speak: 'off', starter: 1, unv: 0,
+  rcolor: 0, fontVar: 0, loopless: 0, sound: 0, haptic: 0, speak: 'off', starter: 1, unv: 0,
   quiz: DEFQ, presets: [], wCat: 'all', wFilt: 'all', showRo: 1
 };
 const loadSettings = raw => {
@@ -257,18 +257,23 @@ function makeOptions(e, mode, diff) {
   return shuffle(opts);
 }
 
-let FONTS = ['Noto Sans Thai'];
+const LOOPLESS = new Set(['Noto Sans Thai', 'Sukhumvit Set', 'Leelawadee UI', 'Leelawadee', 'Krungthep']);
+const BASEF = () => S.loopless ? 'Noto Sans Thai' : 'Noto Sans Thai Looped';
+let FONTS = ['Noto Sans Thai Looped'], ALLF = [];
 function detectFonts() {
-  const cands = ['Thonburi', 'Sukhumvit Set', 'Ayuthaya', 'Krungthep', 'Silom', 'Sathu', 'Leelawadee UI', 'Leelawadee', 'Tahoma', 'Noto Sans Thai Looped', 'Noto Serif Thai'];
+  const cands = ['Thonburi', 'Sukhumvit Set', 'Ayuthaya', 'Krungthep', 'Silom', 'Sathu', 'Leelawadee UI', 'Leelawadee', 'Tahoma', 'Noto Serif Thai'];
   try {
     const c = document.createElement('canvas').getContext('2d'), txt = 'กขคงจฉชญฎฐณดตถทนบปผพฟภมยรลวศสหอฮ';
     const w = f => { c.font = '40px ' + f; return c.measureText(txt).width; };
     const b1 = w('monospace'), b2 = w('serif');
-    FONTS = ['Noto Sans Thai'].concat(cands.filter(f => w(`"${f}",monospace`) !== b1 || w(`"${f}",serif`) !== b2));
+    ALLF = cands.filter(f => w(`"${f}",monospace`) !== b1 || w(`"${f}",serif`) !== b2);
   } catch (e) { /* keep default */ }
+  setFonts();
 }
+function setFonts() { FONTS = [BASEF()].concat(ALLF.filter(f => S.loopless || !LOOPLESS.has(f))); }
 function pickFont() {
   const f = pick(FONTS);
+  if (f === 'Noto Sans Thai Looped') return { f: 'var(--thaiF)', w: pick([300, 400, 500, 650, 800]), st: '100%' };
   return f === 'Noto Sans Thai' ? { f: '"Noto Sans Thai"', w: pick([300, 400, 500, 650, 800]), st: pick(['75%', '87.5%', '100%']) } : { f: `"${f}"`, w: pick([400, 700]), st: '100%' };
 }
 function assistFor(e) {
@@ -572,7 +577,7 @@ function show(id) {
   else if (id === 'words') renderWords();
   else if (id === 'settings') renderSettings();
 }
-function applySkin() { document.documentElement.dataset.skin = S.skin; }
+function applySkin() { document.documentElement.dataset.skin = S.skin; document.documentElement.classList.toggle('loopless', !!S.loopless); setFonts(); }
 
 function quizSummary(q) {
   const types = q.types.length ? q.types.map(t => (MAIN.find(m => m[0] === t) || [t, CAT_LABEL[t] || t])[1]).join(' + ') : 'All words';
@@ -720,7 +725,7 @@ function renderSettings() {
   const sets = SETS.map(s => { const u = s.rows.filter(r => r.ver === false).length; return `<div class="row"><div class="grow">${esc(s.name)}<div class="sub">${s.rows.length} words${u ? ' · ' + u + ' unverified' : ''}</div></div><button class="tog${s.off ? '' : ' on'}" data-set="${esc(s.name)}" aria-label="Use set"></button><button class="icon" data-del="${esc(s.name)}" aria-label="Remove">✕</button></div>`; }).join('');
   $('#setBody').innerHTML = `
   <div class="lbl">Theme</div>${seg('skin', SKINS)}
-  <div class="list" style="margin-top:10px">${T('rcolor', 'Random Thai word colour', 'New colour each question, never tied to a word')}${T('fontVar', 'Font variation', 'Random typeface, weight and width. Found: ' + esc(FONTS.join(', ')))}</div>
+  <div class="list" style="margin-top:10px">${T('rcolor', 'Random Thai word colour', 'New colour each question, never tied to a word')}${T('fontVar', 'Font variation', 'Random typeface, weight and width. Found: ' + esc(FONTS.join(', ')))}${T('loopless', 'Modern loopless Thai (advanced)', 'Off = traditional looped letters (recommended). On = modern loopless style for advanced reading practice')}</div>
   <div class="lbl">Feedback</div><div class="list">${R('fbOk', 'Correct', 0, 1000, 10)}${R('fbBad', 'Incorrect', 200, 3000, 50)}${T('skip', 'Tap to skip feedback', 'Tap anywhere or press Space')}${T('sound', 'Sound effects')}${T('haptic', 'Haptics', navigator.vibrate ? '' : 'Not supported in iPhone Safari')}${T('hud', 'Show speed meter')}</div>
   <div class="lbl">Pronunciation audio</div>${seg('speak', [['off', 'Off'], ['miss', 'After a miss'], ['all', 'Every answer']])}
   <p class="note">${VOICE ? 'Thai voice: ' + esc(VOICE.name) : 'No Thai voice found. iPhone: Settings › Accessibility › Spoken Content › Voices › Thai.'} <button class="txtbtn" id="bSay" style="font-size:13px">Test 🔊</button></p>
@@ -1071,7 +1076,7 @@ function bind() {
   const sb = $('#setBody');
   sb.addEventListener('click', ev => {
     const t = ev.target.closest('[data-tog]');
-    if (t) { const k = t.dataset.tog; S[k] = S[k] ? 0 : 1; saveS(); if (k === 'starter') rebuildVocab(); renderSettings(); return; }
+    if (t) { const k = t.dataset.tog; S[k] = S[k] ? 0 : 1; saveS(); if (k === 'starter') rebuildVocab(); if (k === 'loopless') applySkin(); renderSettings(); return; }
     const st = ev.target.closest('[data-set]');
     if (st) { const s = SETS.find(x => x.name === st.dataset.set); if (s) { s.off = !s.off; store.set('sets', SETS); rebuildVocab(); renderSettings(); } return; }
     const del = ev.target.closest('[data-del]');
@@ -1113,7 +1118,7 @@ function init() {
   bind();
   show('home');
   loadVoice(); if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { loadVoice(); if (CUR === 'settings') renderSettings(); };
-  if (document.fonts && document.fonts.load) document.fonts.load('40px "Noto Sans Thai"', 'ก').then(detectFonts, detectFonts); else detectFonts();
+  if (document.fonts && document.fonts.load) document.fonts.load('40px "Noto Sans Thai Looped"', 'ก').then(detectFonts, detectFonts); else detectFonts();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
     let had = !!navigator.serviceWorker.controller;

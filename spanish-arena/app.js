@@ -1,7 +1,7 @@
 /* Thai Arena. Vanilla JS, no build step. */
 'use strict';
 (() => {
-const APP_V = '2.3.0-es';
+const APP_V = '2.3.1-es';
 const APP_ID = 'spanish-arena';
 /* Each language has its own progress. */
 const LANG = 'es'; /* Spanish Arena is a standalone app: its language is fixed. */
@@ -16,10 +16,16 @@ const PFX = 'sa.';
     const k = localStorage.key(i);
     if (k && k.startsWith('la.es.')) { const nk = PFX + k.slice(6); if (localStorage.getItem(nk) == null) moved.push([nk, localStorage.getItem(k)]); }
   }
-  const ui = localStorage.getItem('la.sharedui'); if (ui && localStorage.getItem(PFX + 'ui') == null) moved.push([PFX + 'ui', ui]);
   for (const [k, v] of moved) localStorage.setItem(k, v);
   localStorage.setItem(PFX + '_migrated', JSON.stringify({ at: Date.now(), keys: moved.map(m => m[0]) }));
 } catch (e) { /* storage unavailable: start fresh, nothing lost */ } })();
+/* Copy only display preferences, and only into an unused settings slot. */
+try {
+  if (localStorage.getItem(PFX + 'ui') === null && localStorage.getItem(PFX + 'settings') === null) {
+    const ui = localStorage.getItem('la.sharedui');
+    if (ui) localStorage.setItem(PFX + 'ui', ui);
+  }
+} catch (_) { /* Keep existing settings when storage is unavailable. */ }
 const SHARED_UI = ['skin', 'fbOk', 'fbBad', 'skip', 'hud', 'sound', 'haptic', 'rcolor', 'aBg', 'aImg', 'aHint'];
 function setLang() { /* standalone app: no language switching */ }
 const INTERFACE_COLLECTION = 'Personal Digital Environment';
@@ -920,6 +926,7 @@ function say(text) {
 /* ---------------- navigation ---------------- */
 const TABS = ['home', 'progress', 'quiz', 'words'];
 function show(id) {
+  if (!window.PRIVATE_WORDS_READY && (id === 'words' || id === 'quiz')) id = 'home';
   CUR = id;
   if (applyPendingUpdate()) return; document.body.dataset.screen = id;
   for (const s of $$('.scr')) s.classList.toggle('on', s.id === id);
@@ -959,7 +966,7 @@ function renderHome() {
   const zhNote = ZH ? `<p class="note">${V.length.toLocaleString()} word forms from your FireRed Chinese extraction · ${V.filter(e => !e.name).length.toLocaleString()} general-use · ${V.filter(e => e.name).length.toLocaleString()} names.</p>` : '';
   $('#homeBody').innerHTML = `
   ${langSwitch()}
-  ${window.PRIVATE_WORDS_READY ? '' : `<div class="packcard"><b>Load your private word pack</b><p>Choose <i>Language-Arena-Private-Words.json</i> in iCloud Drive › Thai Arena Vocabulary. Your words stay on this device.</p><button class="go" onclick="window.loadPrivateWords()">Choose word pack</button></div>`}
+  ${window.PRIVATE_WORDS_READY ? `<p class="note" role="status">Private pack loaded · ${window.ES_VOCAB.length.toLocaleString()} entries · Build ${APP_V}</p>` : `<div class="packcard"><b>Load your private word pack</b><p>In the file picker, select Browse → iCloud Drive → Thai Arena Vocabulary → <i>Language-Arena-Private-Words.json</i>. Import once from this Home Screen app.</p><label for="privateWordFile">Choose word pack</label> <input id="privateWordFile" type="file" accept=".json,application/json" onchange="window.importPrivateWords(this)"><p id="packStatus" class="note" role="status">${esc(window.PRIVATE_WORDS_STATUS || 'Your words are stored on this device for offline study.')}</p><small>Build ${APP_V}</small></div>`}
   <button class="hero" id="hPlay" ${window.PRIVATE_WORDS_READY ? '' : 'disabled'}><b>▶ Practice</b><span>${esc(quizSummary(q))}</span></button>
   <div class="tiles" style="margin-top:10px">
     <button class="tile" data-qk="due" ${o.due.length ? '' : 'disabled'}><b>${o.due.length}</b><span>Due for review</span></button>

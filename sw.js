@@ -12,6 +12,12 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
+  // Child web apps own their caches and navigations, even before they install a worker.
+  const path = new URL(r.url).pathname;
+  if (['spanish-arena', 'chinese-arena'].some(app => {
+    const base = new URL(app, self.registration.scope).pathname;
+    return path === base || path.startsWith(base + '/');
+  })) return;
   e.respondWith(
     caches.match(r, { ignoreSearch: true }).then(hit => hit || fetch(r).then(res => {
       if (res.ok) { const cp = res.clone(); caches.open(VERSION).then(c => c.put(r, cp)); }

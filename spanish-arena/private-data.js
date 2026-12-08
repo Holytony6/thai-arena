@@ -17,26 +17,50 @@
     });
   }
   const pick = src => { const out = {}; for (const k of KEYS) if (src && src[k] !== undefined) out[k] = src[k]; return out; };
-  window.loadPrivateWords = () => {
-    const input = document.createElement('input'); input.type = 'file'; input.accept = '.json,application/json'; input.hidden = true; document.body.appendChild(input);
-    input.onchange = async () => {
-      try {
-        const f = input.files[0]; if (!f) return;
-        const pack = JSON.parse(await f.text());
-        if (pack.schema !== 'language-arena-private-v1' || !pack.data || !Array.isArray(pack.data.ES_VOCAB)) throw new Error('Choose Language-Arena-Private-Words.json.');
-        await access(DB, 'readwrite', pick(pack.data)); location.reload();
-      } catch (e) { alert('Word pack was not loaded: ' + e.message); }
-    };
-    input.oncancel = () => input.remove(); input.click();
+  const valid = src => {
+    const rows = src?.ES_VOCAB;
+    return Array.isArray(rows) && rows.length > 0 && rows.every(row => row && typeof row.id === 'string' && typeof row.es === 'string' && typeof row.en === 'string')
+      && Array.isArray(src.ES_SUBJECTS) && Array.isArray(src.ES_EXCLUDED)
+      && new Set(rows.map(row => row.id)).size === rows.length;
+  };
+  function status(message) {
+    window.PRIVATE_WORDS_STATUS = message;
+    const out = document.getElementById('packStatus');
+    if (out) out.textContent = message;
+  }
+  window.importPrivateWords = async input => {
+    const file = input.files?.[0];
+    if (!file) return;
+    input.disabled = true;
+    status('Reading your word pack…');
+    try {
+      let pack;
+      try { pack = JSON.parse(await file.text()); }
+      catch (error) {
+        if (error instanceof SyntaxError) throw new Error('This file is not valid JSON.');
+        throw new Error('The file could not be read. Download it in Files, then choose it again.');
+      }
+      if (pack?.schema !== 'language-arena-private-v1') throw new Error('Unsupported word pack format. Choose Language-Arena-Private-Words.json.');
+      if (!valid(pack.data)) throw new Error('The spanish section is missing, empty, malformed, or has duplicate IDs.');
+      try { await access(DB, 'readwrite', pick(pack.data)); }
+      catch (error) { throw new Error('Could not save to this device: ' + error.message); }
+      location.hash = 'home';
+      location.reload();
+    } catch (error) {
+      status(error.message);
+      input.value = '';
+      input.disabled = false;
+    }
   };
   try {
     let data = await access(DB, 'readonly');
     if (!data) {
       /* idempotent migration: copy this language's words from Language Arena, if that app was used on this device */
       const known = indexedDB.databases ? (await indexedDB.databases()).some(x => x.name === 'language-arena-private') : false;
-      if (known) { const old = await access('language-arena-private', 'readonly'); if (old && Array.isArray(old.ES_VOCAB)) { data = pick(old); await access(DB, 'readwrite', data); } }
+      if (known) { const old = await access('language-arena-private', 'readonly'); if (valid(old)) { data = pick(old); await access(DB, 'readwrite', data); } }
     }
-    if (data && Array.isArray(data.ES_VOCAB)) { for (const k of KEYS) if (data[k] !== undefined) window[k] = data[k]; window.PRIVATE_WORDS_READY = true; }
-  } catch (e) { /* the import button reports storage problems */ }
+    if (valid(data)) { for (const k of KEYS) if (data[k] !== undefined) window[k] = data[k]; window.PRIVATE_WORDS_READY = true; }
+    else if (data) status('The saved pack is invalid. Choose the original word pack again.');
+  } catch (e) { status('Could not read saved words: ' + e.message); }
   const app = document.createElement('script'); app.src = 'app.js'; document.body.appendChild(app);
 })();

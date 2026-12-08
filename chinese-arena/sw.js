@@ -1,5 +1,5 @@
 /* Offline cache. Bump VERSION on every deploy so phones pick up the new files. */
-const VERSION = 'ca-2.3.0';
+const VERSION = 'ca-2.3.1';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'vocab.js', 'private-data.js', 'manifest.webmanifest', 'NotoSansThai.woff2', 'NotoSansThaiLooped.woff2',
   'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png'];
 
@@ -11,7 +11,7 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const r = e.request;
-  if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
+  if (r.method !== 'GET' || !r.url.startsWith(self.registration.scope)) return;
   e.respondWith(
     caches.open(VERSION).then(c => c.match(r, { ignoreSearch: true })).then(hit => hit || fetch(r).then(res => {
       if (res.ok) { const cp = res.clone(); caches.open(VERSION).then(c => c.put(r, cp)); }

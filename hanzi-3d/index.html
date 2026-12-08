@@ -65,7 +65,10 @@
     <div class="phead"><div class="tabs"><button data-tab="words" class="on">Words</button><button data-tab="phrases">Phrases</button><button data-tab="saved">Saved</button></div><button id="bClose" class="icon" aria-label="Close">✕</button></div>
     <div class="customrow"><input id="custom" type="text" lang="zh" placeholder="Type any Chinese text" autocomplete="off" autocorrect="off" spellcheck="false"><button id="bGo">Inspect</button></div>
     <input id="q" type="search" placeholder="Search Chinese, pinyin or English" autocomplete="off" autocorrect="off" spellcheck="false">
+    <div class="libbar"><button id="bSel" class="sbtn">Select</button><span class="sp"></span><button id="lPy" class="tg on">拼音</button><button id="lEn" class="tg on">EN</button></div>
+    <div id="selbar" hidden><span id="selN">0 selected</span><button id="bSelAll" class="sbtn">Select all</button><button id="bSelNone" class="sbtn">Deselect</button><button id="bExclSel" class="sbtn">Exclude</button><button id="bStudySel" class="sbtn go">Study Selected (0)</button></div>
     <div id="cats"></div>
+    <div id="colls" hidden></div>
     <div id="list"></div>
   </div>
 </section>

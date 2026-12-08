@@ -29,6 +29,59 @@
     const out = document.getElementById('packStatus');
     if (out) out.textContent = message;
   }
+  window.activatePrivateWords = async form => {
+    const field = form.elements.activationCode;
+    const button = form.querySelector('button');
+    if (button.disabled || window.PRIVATE_WORDS_READY) return;
+    const code = field.value.trim();
+    field.value = '';
+    if (!/^[A-Za-z0-9_-]{43}$/.test(code)) {
+      status('Enter the complete 43-character activation code and try again.');
+      return;
+    }
+    button.disabled = true;
+    try {
+      if (!crypto.subtle) throw new Error('Secure activation is unavailable in this browser.');
+      status('Retrieving vocabulary…');
+      let encrypted;
+      try {
+        const response = await fetch('./vocabulary-v1.bin', {
+          cache: 'no-store', signal: AbortSignal.timeout(30000)
+        });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        encrypted = new Uint8Array(await response.arrayBuffer());
+      } catch (_) {
+        throw new Error('Vocabulary download failed. Connect to the internet and retry.');
+      }
+      status('Verifying vocabulary…');
+      if (encrypted.length < 29) throw new Error('The downloaded pack is incomplete. Retry activation.');
+      const rawKey = Uint8Array.from(atob(code.replaceAll('-', '+').replaceAll('_', '/') + '='), c => c.charCodeAt(0));
+      const key = await crypto.subtle.importKey('raw', rawKey, 'AES-GCM', false, ['decrypt']);
+      let clear;
+      try {
+        clear = await crypto.subtle.decrypt({
+          name: 'AES-GCM', iv: encrypted.slice(0, 12),
+          additionalData: new TextEncoder().encode('arena-vocab-v1:chinese')
+        }, key, encrypted.slice(12));
+      } catch (_) {
+        throw new Error('The activation code is incorrect or the downloaded pack is damaged. Check the code and retry.');
+      }
+      let data;
+      try { data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(clear)); }
+      catch (_) { throw new Error('The decrypted pack is unreadable.'); }
+      if (!valid(data) || data.ZH_VOCAB.length !== 8909) {
+        throw new Error('The decrypted pack is incomplete or belongs to another Arena.');
+      }
+      status('Saving vocabulary…');
+      try { await access(DB, 'readwrite', pick(data)); }
+      catch (_) { throw new Error('This device could not save the vocabulary. Retry activation.'); }
+      location.hash = 'home';
+      location.reload();
+    } catch (error) {
+      status(error.message);
+      button.disabled = false;
+    }
+  };
   window.importPrivateWords = async input => {
     const file = input.files?.[0];
     if (!file) return;

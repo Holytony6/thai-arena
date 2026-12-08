@@ -248,3 +248,5 @@ button.row{width:100%;text-align:left}
 [data-lang=zh] .hint{font-size:18px}
 #wCats small{font-size:11px;opacity:.75}
 @media (max-width:420px){.hud{gap:8px}.zv{min-width:30px;padding:0 6px;font-size:12px}}
+
+.packcard{background:var(--panel);border-radius:var(--r);padding:16px;margin-bottom:12px}.packcard b{font-size:17px}.packcard p{color:var(--tx2);font-size:14px;margin:6px 0 12px}.packcard .btn{text-align:center;text-decoration:none;display:block}

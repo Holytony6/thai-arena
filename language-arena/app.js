@@ -1,7 +1,7 @@
 /* Thai Arena. Vanilla JS, no build step. */
 'use strict';
 (() => {
-const APP_V = '2.2.2';
+const APP_V = '2.2.3';
 /* Each language has its own progress. */
 const LANG = (() => { try { const l = localStorage.getItem('la.lang'); return l === 'zh' ? 'zh' : 'es'; } catch (e) { return 'es'; } })();
 const ZH = LANG === 'zh', SP = LANG === 'es';
@@ -945,6 +945,7 @@ function renderHome() {
   const nConf = ES ? V.filter(e => e.ver && activeES(e)).length : 0;
   const zhNote = ZH ? `<p class="note">${V.length.toLocaleString()} word forms from your FireRed Chinese extraction · ${V.filter(e => !e.name).length.toLocaleString()} general-use · ${V.filter(e => e.name).length.toLocaleString()} names.</p>` : '';
   $('#homeBody').innerHTML = `
+  <div class="packcard"><b>Spanish and Chinese now have their own apps</b><p>Your progress here is copied into them the first time you open them in this browser.</p><div class="btn2"><a class="btn" href="../spanish-arena/">Spanish Arena</a><a class="btn" href="../chinese-arena/">Chinese Arena</a></div></div>
   ${langSwitch()}
   <button class="go" onclick="window.loadPrivateWords()">Load my private word pack</button><p class="note">${window.PRIVATE_WORDS_READY ? "Your word pack is saved on this device." : "Choose Language-Arena-Private-Words.json from iCloud Drive to load Spanish and Chinese."}</p>
   <button class="hero" id="hPlay" ${window.PRIVATE_WORDS_READY ? '' : 'disabled'}><b>▶ Practice</b><span>${esc(quizSummary(q))}</span></button>

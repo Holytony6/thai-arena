@@ -29,82 +29,7 @@
     const out = document.getElementById('packStatus');
     if (out) out.textContent = message;
   }
-  let activating = false;
-  window.activatePrivateWords = form => {
-    const field = form.elements.activationCode;
-    const code = field.value.trim();
-    field.value = '';
-    return activate(code);
-  };
-  window.activateFromFile = async input => {
-    const file = input.files?.[0];
-    if (!file || activating || window.PRIVATE_WORDS_READY) return;
-    input.value = '';
-    if (file.size > 1024) {
-      status('Choose Arena Activation.json. For a full vocabulary file, use Recovery below.');
-      return;
-    }
-    let ticket;
-    try { ticket = JSON.parse(await file.text()); }
-    catch (_) { status('Could not read the activation file. Choose Arena Activation.json again.'); return; }
-    if (ticket?.schema !== 'arena-activation-v1' || typeof ticket.code !== 'string') {
-      status('This is not an Arena activation file.');
-      return;
-    }
-    await activate(ticket.code);
-  };
-  async function activate(code) {
-    if (activating || window.PRIVATE_WORDS_READY) return;
-    if (!/^[A-Za-z0-9_-]{43}$/.test(code)) {
-      status('Enter the complete 43-character activation code and try again.');
-      return;
-    }
-    activating = true;
-    const controls = [...document.querySelectorAll('[data-activation-control]')];
-    controls.forEach(control => { control.disabled = true; });
-    try {
-      if (!crypto.subtle) throw new Error('Secure activation is unavailable in this browser.');
-      status('Retrieving vocabulary…');
-      let encrypted;
-      try {
-        const response = await fetch('./vocabulary-v1.bin', {
-          cache: 'no-store', signal: AbortSignal.timeout(30000)
-        });
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        encrypted = new Uint8Array(await response.arrayBuffer());
-      } catch (_) {
-        throw new Error('Vocabulary download failed. Connect to the internet and retry.');
-      }
-      status('Verifying vocabulary…');
-      if (encrypted.length < 29) throw new Error('The downloaded pack is incomplete. Retry activation.');
-      const rawKey = Uint8Array.from(atob(code.replaceAll('-', '+').replaceAll('_', '/') + '='), c => c.charCodeAt(0));
-      const key = await crypto.subtle.importKey('raw', rawKey, 'AES-GCM', false, ['decrypt']);
-      let clear;
-      try {
-        clear = await crypto.subtle.decrypt({
-          name: 'AES-GCM', iv: encrypted.slice(0, 12),
-          additionalData: new TextEncoder().encode('arena-vocab-v1:chinese')
-        }, key, encrypted.slice(12));
-      } catch (_) {
-        throw new Error('The activation code is incorrect or the downloaded pack is damaged. Check the code and retry.');
-      }
-      let data;
-      try { data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(clear)); }
-      catch (_) { throw new Error('The decrypted pack is unreadable.'); }
-      if (!valid(data) || data.ZH_VOCAB.length !== 8909) {
-        throw new Error('The decrypted pack is incomplete or belongs to another Arena.');
-      }
-      status('Saving vocabulary…');
-      try { await access(DB, 'readwrite', pick(data)); }
-      catch (_) { throw new Error('This device could not save the vocabulary. Retry activation.'); }
-      location.hash = 'home';
-      location.reload();
-    } catch (error) {
-      status(error.message);
-      activating = false;
-      controls.forEach(control => { control.disabled = false; });
-    }
-  }
+  window.loadPrivateWords = () => document.getElementById("privateRecoveryFile").click();
   window.importPrivateWords = async input => {
     const file = input.files?.[0];
     if (!file) return;
@@ -129,15 +54,44 @@
       input.disabled = false;
     }
   };
+  const publicDeck = window.ARENA_PUBLIC_WORDS;
+  let loaded = publicDeck;
+  status('');
   try {
-    let data = await access(DB, 'readonly');
-    if (!data) {
-      /* idempotent migration: copy this language's words from Language Arena, if that app was used on this device */
-      const known = indexedDB.databases ? (await indexedDB.databases()).some(x => x.name === 'language-arena-private') : false;
-      if (known) { const old = await access('language-arena-private', 'readonly'); if (valid(old)) { data = pick(old); await access(DB, 'readwrite', data); } }
+    // Private storage is optional. A blocked database must not stall the public app.
+    async function readPrivate() {
+      let data = await access(DB, 'readonly');
+      if (!data && indexedDB.databases) {
+        const known = (await indexedDB.databases()).some(db => db.name === 'language-arena-private');
+        if (known) {
+          const old = await access('language-arena-private', 'readonly');
+          if (valid(old)) {
+            data = pick(old);
+            await access(DB, 'readwrite', data);
+          }
+        }
+      }
+      return data;
     }
-    if (valid(data)) { for (const k of KEYS) if (data[k] !== undefined) window[k] = data[k]; window.PRIVATE_WORDS_READY = true; }
-    else if (data) status('The saved pack is invalid. Choose the original word pack again.');
-  } catch (e) { status('Could not read saved words: ' + e.message); }
+    let timer;
+    let data;
+    try {
+      data = await Promise.race([readPrivate(), new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Private storage did not respond')), 1200);
+      })]);
+    } finally {
+      clearTimeout(timer);
+    }
+    if (valid(data)) {
+      loaded = data;
+      window.PRIVATE_WORDS_READY = true;
+    } else if (data) {
+      status('The saved private file could not be read. The public deck is available.');
+    }
+  } catch (_) {
+    status('Private storage is unavailable. The public deck is available.');
+  }
+  if (loaded) Object.assign(window, pick(loaded));
+  window.ARENA_WORDS_READY = valid(loaded);
   const app = document.createElement('script'); app.src = 'app.js'; document.body.appendChild(app);
 })();

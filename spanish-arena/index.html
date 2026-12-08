@@ -101,7 +101,9 @@
 <div id="toast" role="status"></div>
 <input type="file" id="fileVocab" accept=".csv,.tsv,.txt,.md,.markdown,.xlsx,.json" multiple hidden>
 <input type="file" id="fileBackup" accept=".json,application/json" hidden>
+<input type="file" id="privateRecoveryFile" accept=".json,application/json" hidden onchange="window.importPrivateWords(this)">
 <script src="vocab.js"></script>
+<script src="public-vocab.js"></script>
 <script src="private-data.js"></script>
 </body>
 </html>

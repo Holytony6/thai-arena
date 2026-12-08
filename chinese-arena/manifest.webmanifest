@@ -1,7 +1,7 @@
 {
   "name": "Chinese Arena",
   "short_name": "Chinese Arena",
-  "description": "Mandarin vocabulary practice from the FireRed extraction.",
+  "description": "Mandarin vocabulary practice with Simplified and Traditional characters and pinyin.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

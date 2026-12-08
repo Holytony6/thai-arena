@@ -1,7 +1,7 @@
 /* Thai Arena. Vanilla JS, no build step. */
 'use strict';
 (() => {
-const APP_V = '2.3.3-es';
+const APP_V = '2.4.0-es';
 const APP_ID = 'spanish-arena';
 /* Each language has its own progress. */
 const LANG = 'es'; /* Spanish Arena is a standalone app: its language is fixed. */
@@ -146,10 +146,10 @@ function mkEntry(o, set, ver) {
 }
 
 /* ---------------- Spanish model ---------------- */
-const ES_SUBJ = (window.ES_SUBJECTS || []).map(([id, label, icon]) => ({ id, label, icon }));
+const ES_SUBJ = ((ZH ? window.ARENA_PUBLIC_WORDS?.ZH_SUBJECTS : window.ES_SUBJECTS) || []).map(([id, label, icon]) => ({ id, label, icon }));
 const SUBJ = Object.fromEntries(ES_SUBJ.map(s => [s.id, s]));
 const ES_POS = { n: 'nouns', v: 'verbs', a: 'adjectives', x: 'expressions' };
-const ES_LIB = 'HPOS Spanish library', ES_SUP = 'HPOS supplement (review needed)';
+const ES_LIB = 'Spanish vocabulary', ES_SUP = 'Supplement (off by default)';
 const deacc = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const esHead = s => String(s || '').replace(/^(el|la|los|las|lo|un|una)\s+/i, '').trim();
 const ICONS = {
@@ -190,7 +190,7 @@ function mkEntryES(o, set) {
   e.hd = deacc(esHead(e.th));
   e.words = new Set(e.gl.join(' ').split(' ').filter(w => w.length > 2 && !STOP.has(w)));
   e.alt = e.syn.length ? e.syn[0] : e.ro;
-  e.q = (e.th + ' ' + e.en + ' ' + e.ro + ' ' + e.syn.join(' ') + ' ' + deacc(e.th)).toLowerCase();
+  e.q = deacc(e.th + ' ' + e.en + ' ' + e.ro + ' ' + e.syn.join(' '));
   return e;
 }
 /* ---------------- Chinese model ---------------- */
@@ -202,10 +202,12 @@ const pyNum = s => { /* tone-marked or numbered pinyin → toneless letters + to
 const isHan = s => /[㐀-鿿豈-﫿]/.test(s);
 function mkEntryZH(a) {
   const [id, sc, tc, py, en, pos, cat, freq, name, ex, exPy, exEn] = a;
+  const topic = SUBJ[cat] ? cat : '';
+  const source = window.PRIVATE_WORDS_READY ? 'Private vocabulary' : 'CC-CEDICT';
   const show = S.script === 'trad' && tc ? tc : sc;
   const e = {
-    id, th: show, sc, tc: tc || sc, ro: py, en, cats: [ZH_POS[pos] || 'other'], src: ['FireRed SP'], freq: Math.min(5, 1 + Math.round(Math.log10(1 + freq))), fam: 'new', img: '', g: '',
-    ex: ex || '', exEn: exEn || '', exPy: exPy || '', ver: true, set: 'FireRed SP', digital: null, subj: [], syn: [], ant: [], synSrc: '', reg: cat, note: '', cz: ex ? sc : '', xw: '', name: !!name, nfreq: freq
+    id, th: show, sc, tc: tc || sc, ro: py, en, cats: [ZH_POS[pos] || 'other'], src: [source], freq: Math.min(5, 1 + Math.round(Math.log10(1 + freq))), fam: 'new', img: '', g: '',
+    ex: ex || '', exEn: exEn || '', exPy: exPy || '', ver: true, set: source, digital: null, subj: topic ? [topic] : [], syn: [], ant: [], synSrc: '', reg: SUBJ[cat]?.label || cat, note: '', cz: ex ? sc : '', xw: '', name: !!name, nfreq: freq
   };
   e.excl = false; e.lvl = 2; e.pos = ZH_POS[pos] || 'other'; e.sem = [];
   e.gl = glossSet(e.en); e.rk = pyKey(py); e.rb = pyBare(py); e.hd = sc;
@@ -531,7 +533,7 @@ function interfaceMatch(entry, filter, missed) {
 }
 const interfaceScreen = loc => loc.application + ' · ' + loc.screen;
 
-const subjMatch = (e, list, all) => ZH || !list.length || (all ? list.every(s => e.subj.includes(s)) : list.some(s => e.subj.includes(s)));
+const subjMatch = (e, list, all) => !list.length || (all ? list.every(s => e.subj.includes(s)) : list.some(s => e.subj.includes(s)));
 function quizPool(q) {
   if (ES) {
     const modes = quizModes(q), diffSet = q.set === 'difficult' ? new Set(counts().diff) : null;
@@ -926,7 +928,7 @@ function say(text) {
 /* ---------------- navigation ---------------- */
 const TABS = ['home', 'progress', 'quiz', 'words'];
 function show(id) {
-  if (!window.PRIVATE_WORDS_READY && (id === 'words' || id === 'quiz')) id = 'home';
+  if (!window.ARENA_WORDS_READY && (id === 'words' || id === 'quiz')) id = 'home';
   CUR = id;
   if (applyPendingUpdate()) return; document.body.dataset.screen = id;
   for (const s of $$('.scr')) s.classList.toggle('on', s.id === id);
@@ -960,14 +962,13 @@ function counts() {
 const cap = (keys, len) => (len ? Math.min(len, Math.max(10, keys.length * 3)) : 0);
 
 function renderHome() {
-  const o = counts(), q = S.quiz, stars = [...STAR].filter(k => BYK.has(k));
+  const o = counts(), stars = [...STAR].filter(k => BYK.has(k));
   const last = HIST[0];
-  const nConf = ES ? V.filter(e => e.ver && activeES(e)).length : 0;
-  const zhNote = ZH ? `<p class="note">${V.length.toLocaleString()} word forms from your FireRed Chinese extraction · ${V.filter(e => !e.name).length.toLocaleString()} general-use · ${V.filter(e => e.name).length.toLocaleString()} names.</p>` : '';
+  const nConf = SP ? V.filter(e => e.ver && activeES(e)).length : 0;
+  const q = quizPool(S.quiz).length ? S.quiz : DEFQ;
   $('#homeBody').innerHTML = `
-  ${langSwitch()}
-  ${window.PRIVATE_WORDS_READY ? `<p class="note" role="status">Private pack loaded · ${window.ES_VOCAB.length.toLocaleString()} entries · Build ${APP_V}</p>` : `<div class="packcard"><b>Vocabulary not activated</b><p>Open your private activation file once in this app.</p><label class="btn" for="arenaActivationFile">Choose activation file</label> <input id="arenaActivationFile" data-activation-control type="file" accept=".json,application/json" onchange="window.activateFromFile(this)"><details><summary>Enter a code instead</summary><form autocomplete="off" onsubmit="event.preventDefault(); window.activatePrivateWords(this)"><label for="activationCode">Activation code</label> <input id="activationCode" name="activationCode" type="password" required autocapitalize="off" autocorrect="off" spellcheck="false"> <button class="btn" data-activation-control type="submit">Activate Vocabulary</button></form></details><details><summary>Import a recovery file</summary><label for="privateWordFile">Choose word pack</label> <input id="privateWordFile" type="file" accept=".json,application/json" onchange="window.importPrivateWords(this)"></details><p id="packStatus" class="note" role="status">${esc(window.PRIVATE_WORDS_STATUS || 'Your words are stored on this device for offline study.')}</p><small>Build ${APP_V}</small></div>`}
-  <button class="hero" id="hPlay" ${window.PRIVATE_WORDS_READY ? '' : 'disabled'}><b>▶ Practice</b><span>${esc(quizSummary(q))}</span></button>
+  <p class="note" id="deckStatus" role="status">${window.ARENA_WORDS_READY ? `${V.length.toLocaleString()} entries · ${window.PRIVATE_WORDS_READY ? 'Private vocabulary' : 'Study vocabulary'} · Build ${APP_V}` : 'Vocabulary could not load. Reopen the app while online.'}</p>
+  <button class="hero" id="hPlay" ${window.ARENA_WORDS_READY ? '' : 'disabled'}><b>▶ Practice</b><span>${esc(quizSummary(q))}</span></button>
   <div class="tiles" style="margin-top:10px">
     <button class="tile" data-qk="due" ${o.due.length ? '' : 'disabled'}><b>${o.due.length}</b><span>Due for review</span></button>
     <button class="tile" data-qk="star" ${stars.length ? '' : 'disabled'}><b>${stars.length}</b><span>★ My Words</span></button>
@@ -976,11 +977,10 @@ function renderHome() {
   ${S.presets.length ? `<div class="lbl">Saved quizzes</div><div class="list">${S.presets.map((p, i) => `<button class="row" data-preset="${i}"><div class="grow">${esc(p.name)}<div class="sub">${esc(quizSummary(p.q))}</div></div><span class="chev">▶</span></button>`).join('')}</div>` : ''}
   <div class="lbl">Today</div>
   <div class="kpis" style="margin-top:0"><div class="kpi"><b>${o.n ? pct(o.c, o.n) + '%' : '–'}</b><span>accuracy</span></div><div class="kpi"><b>${last ? last.cpm : '–'}</b><span>correct / min (last)</span></div><div class="kpi"><b>${o.mastered}</b><span>mastered</span></div></div>
-  ${zhNote}
   ${SP ? `<div class="lbl">Subjects</div><div class="subjgrid">${ES_SUBJ.map(s => { const n = V.filter(e => activeES(e) && (e.ver || S.unv) && e.subj.includes(s.id)).length; return n ? `<button class="subj" data-subjgo="${s.id}">${subjIcon(s.id)}<span>${esc(s.label)}</span><small>${n}</small></button>` : ''; }).join('')}</div>
-  <p class="note">${nConf} confirmed words from your HPOS Spanish sources${S.unv ? '' : ` · ${V.filter(e => !e.ver).length} supplement words hidden until reviewed (Settings)`}.</p>` : ''}
+  <p class="note">${nConf} confirmed entries available for study${S.unv ? '' : ` · ${V.filter(e => !e.ver).length} supplement words hidden until reviewed (Settings)`}.</p>` : ''}
   ${usingStarterOnly() ? `<div class="banner">Using the built-in starter deck (${STARTER_N} words), not your HPOS research yet. <button data-go="settings">Import your vocabulary</button></div>` : ''}`;
-  $('#hPlay').onclick = () => startSession();
+  $('#hPlay').onclick = () => startSession({ cfg: q });
 }
 function langSwitch() {
   return '';
@@ -1080,7 +1080,7 @@ function renderQuizES(seg, T, nStar, nSel) {
   $('#quizBody').innerHTML = `
   <div class="lbl">Grammar · none = all</div>
   <div class="chips" data-qtypes>${MAIN.map(([k, l, es]) => `<button class="chip${q.types.includes(k) ? ' on' : ''}" data-v="${k}">${l}${ZH ? ' — ' + es : ''}</button>`).join('')}</div>
-  ${ZH ? '' : `<div class="lbl">Subjects · none = all <button class="txtbtn small" data-qsall>${q.subjAll ? 'Match all' : 'Match any'}</button>${q.subj.length ? ' <button class="txtbtn small" data-qsclear>Clear</button>' : ''}</div>
+  ${!ES_SUBJ.length ? '' : `<div class="lbl">Subjects · none = all <button class="txtbtn small" data-qsall>${q.subjAll ? 'Match all' : 'Match any'}</button>${q.subj.length ? ' <button class="txtbtn small" data-qsclear>Clear</button>' : ''}</div>
   <div class="chips wrapchips" data-qsubj>${subjChips(q.subj, 'data-v')}</div>`}
   <div class="lbl">Words</div>${seg('set', [['all', 'All'], ['starred', `★ Starred (${nStar})`], ['selected', `Selected (${nSel})`], ['difficult', `Difficult (${nDiff})`]])}
   <div class="lbl">Recognition mode</div>
@@ -1115,26 +1115,41 @@ function renderWords() {
 const VIS = [['es', 'Español'], ['en', 'English'], ['d', 'Definición'], ['syn', 'Sinónimos'], ['ant', 'Antónimos'], ['ex', 'Examples'], ['au', 'Audio'], ['img', 'Icons']];
 function renderWordsZH() {
   $('#wCats').innerHTML = [['all', 'All', '']].concat(MAIN).map(([k, l, z]) => `<button data-v="${k}" class="${S.wCat === k ? 'on' : ''}">${l}${z ? ' <small>' + z + '</small>' : ''}</button>`).join('');
-  $('#wSubj').hidden = true; $('#wVis').hidden = false;
+  $('#wSubj').hidden = !ES_SUBJ.length;
+  $('#wSubj').innerHTML = subjChips(S.wSubj, 'data-ws');
+  $('#wVis').hidden = false;
   $('#wFilt').innerHTML = [['all', 'All'], ['starred', '★ Starred'], ['known', 'Known'], ['learning', 'Learning'], ['difficult', 'Difficult'], ['new', 'New']].map(([k, l]) => `<button class="chip${S.wFilt === k ? ' on' : ''}" data-v="${k}">${l}</button>`).join('');
   $('#wVis').innerHTML = [['ch', S.script === 'trad' ? '漢字' : '汉字'], ['py', 'Pīnyīn'], ['en', 'English'], ['au', 'Audio']].map(([k, l]) => `<button class="chip vis${S.zw[k] ? ' on' : ''}" data-zw="${k}">${S.zw[k] ? '◉' : '○'} ${l}</button>`).join('') +
     `<button class="chip" data-zsc>${S.script === 'trad' ? '繁體 Traditional' : '简体 Simplified'}</button>`;
   $('#wSearch').placeholder = 'Search 汉字, pinyin or English';
   drawWords();
 }
+let wordPage = 0, wordQuery = '';
+function pageWords(list, render) {
+  const key = JSON.stringify([$('#wSearch').value, S.wCat, S.wFilt, S.wSubj, S.wSubjAll]);
+  if (key !== wordQuery) { wordPage = 0; wordQuery = key; }
+  const pageSize = 80;
+  const pages = Math.max(1, Math.ceil(list.length / pageSize));
+  wordPage = Math.max(0, Math.min(wordPage, pages - 1));
+  if (!list.length) return '<p class="note">No words match these filters.</p>';
+  const from = wordPage * pageSize;
+  const to = Math.min(from + pageSize, list.length);
+  const controls = `<div class="row" aria-label="Vocabulary pages"><button class="btn" data-wpage="-1" ${wordPage === 0 ? 'disabled' : ''}>Previous</button><span class="grow" role="status">${from + 1}–${to} of ${list.length.toLocaleString()}</span><button class="btn" data-wpage="1" ${wordPage + 1 >= pages ? 'disabled' : ''}>Next</button></div>`;
+  return controls + list.slice(from, to).map(render).join('');
+}
 function drawWordsZH() {
   const raw = $('#wSearch').value.trim().toLowerCase(), qb = isHan(raw) ? raw : pyBare(raw) || raw;
-  let list = V.filter(e => (S.wCat === 'all' || e.pos === S.wCat) && (S.wFilt === 'all' || (S.wFilt === 'starred' ? STAR.has(e.k) : status(e) === S.wFilt)) &&
+  let list = V.filter(e => subjMatch(e, S.wSubj, S.wSubjAll) && (S.wCat === 'all' || e.pos === S.wCat) && (S.wFilt === 'all' || (S.wFilt === 'starred' ? STAR.has(e.k) : status(e) === S.wFilt)) &&
     (!raw || e.q.includes(raw) || (!isHan(raw) && e.q.includes(qb))));
   WLIST = list;
-  const W = S.zw, veil = (on, html) => (on ? html : `<span class="veil">${html}</span>`), LIM = 400;
+  const W = S.zw, veil = (on, html) => (on ? html : `<span class="veil">${html}</span>`);
   const row = e => {
     const st = status(e), tag = st === 'known' ? '<span class="wtag k">Known</span>' : st === 'difficult' ? '<span class="wtag d">Difficult</span>' : st === 'learning' ? '<span class="wtag">Learning</span>' : '<span class="wtag"></span>';
     return `<div class="wr${SEL.has(e.k) ? ' picked' : ''}" data-k="${esc(e.k)}"><span class="ck"></span><button class="star${STAR.has(e.k) ? ' on' : ''}" aria-label="Star">${STAR.has(e.k) ? '★' : '☆'}</button><div class="wm"><div class="wt zh">${veil(W.ch, esc(e.th))}</div><div class="wd">${veil(W.py, esc(e.ro))}</div><div class="we">${veil(W.en, esc(e.en))}</div></div>${tag}${W.au ? '<button class="say" aria-label="Play">🔊</button>' : ''}</div>`;
   };
   const wl = $('#wList');
   wl.className = 'wlist es' + (selMode ? ' sel' : '');
-  wl.innerHTML = list.length ? list.slice(0, LIM).map(row).join('') + (list.length > LIM ? `<p class="note">Showing the ${LIM} most frequent of ${list.length.toLocaleString()}. Search to narrow, or practise all of them below.</p>` : '') : '<p class="note">No words here yet.</p>';
+  wl.innerHTML = pageWords(list, row);
   updateWordDock();
 }
 function renderWordsES() {
@@ -1152,7 +1167,7 @@ function drawWordsES() {
   const q = deacc($('#wSearch').value.trim());
   const list = V.filter(e => (S.wFilt === 'excluded' ? e.excl : activeES(e)) && (S.wCat === 'all' || e.pos === S.wCat) && subjMatch(e, S.wSubj, S.wSubjAll) &&
     (S.wFilt === 'all' || S.wFilt === 'excluded' || (S.wFilt === 'starred' ? STAR.has(e.k) : status(e) === S.wFilt)) &&
-    (!q || deacc(e.q).includes(q)));
+    (!q || e.q.includes(q)));
   WLIST = list;
   const W = S.wShow, veil = (on, html) => (on ? html : `<span class="veil">${html}</span>`);
   const row = e => {
@@ -1170,8 +1185,7 @@ function drawWordsES() {
   const ver = list.filter(e => e.ver), unv = list.filter(e => !e.ver);
   const wl = $('#wList');
   wl.className = 'wlist es' + (selMode ? ' sel' : '');
-  wl.innerHTML = (S.wFilt === 'excluded' ? `<p class="note">Excluded learning targets stay on record with their history but are never practised. Restore one to bring it back.</p>` : '') +
-    (ver.length ? `<div>${ver.map(row).join('')}</div>` : '') + (unv.length ? `<div class="sec">Supplement · unverified · kept separate · ${unv.length}</div><div>${unv.map(row).join('')}</div>` : '') || '<p class="note">No words here yet.</p>';
+  wl.innerHTML = pageWords([...ver, ...unv], e => (e.ver ? '' : '<div class="note">Supplement</div>') + row(e));
   updateWordDock();
 }
 function drawWords() {
@@ -1208,7 +1222,7 @@ function renderSettings() {
   const sets = SETS.map(s => { const u = s.rows.filter(r => r.ver === false).length; return `<div class="row"><div class="grow">${esc(s.name)}<div class="sub">${s.rows.length} words${u ? ' · ' + u + ' unverified' : ''}</div></div><button class="tog${s.off ? '' : ' on'}" data-set="${esc(s.name)}" aria-label="Use set"></button><button class="icon" data-del="${esc(s.name)}" aria-label="Remove">✕</button></div>`; }).join('');
   if (ES) return renderSettingsES(T, R, seg);
   $('#setBody').innerHTML = `
-  <div class="lbl">Word pack</div><div class="list"><button class="row" onclick="window.loadPrivateWords()"><div class="grow">${window.PRIVATE_WORDS_READY ? 'Replace word pack' : 'Load word pack'}<div class="sub">${window.PRIVATE_WORDS_READY ? 'Loaded on this device' : 'Not loaded yet'}</div></div></button></div>
+  <div class="lbl">Vocabulary</div><div class="list"><a class="row" href="vocabulary-sources.html">Dictionary and example credits</a><button class="row" onclick="window.loadPrivateWords()"><div class="grow">Import private vocabulary (optional)<div class="sub">Stored on this device. Progress stays in place.</div></div></button><p class="note" id="packStatus" role="status">${esc(window.PRIVATE_WORDS_STATUS || '')}</p></div>
   <div class="lbl">Theme</div>${seg('skin', SKINS)}
   <div class="list" style="margin-top:10px">${T('rcolor', 'Random Thai word colour', 'New colour each question, never tied to a word')}${T('fontVar', 'Font variation', 'Random typeface, weight and width. Found: ' + esc(FONTS.join(', ')))}${T('loopless', 'Modern loopless Thai (advanced)', 'Off = traditional looped letters (recommended). On = modern loopless style for advanced reading practice')}</div>
   <div class="lbl">Feedback</div><div class="list">${R('fbOk', 'Correct', 0, 1000, 10)}${R('fbBad', 'Incorrect', 200, 3000, 50)}${T('skip', 'Tap to skip feedback', 'Tap anywhere or press Space')}${T('sound', 'Sound effects')}${T('haptic', 'Haptics', navigator.vibrate ? '' : 'Not supported in iPhone Safari')}${T('hud', 'Show speed meter')}</div>
@@ -1224,15 +1238,15 @@ function renderSettings() {
 
 function renderSettingsZH(T, R, seg) {
   $('#setBody').innerHTML = `
-  <div class="lbl">Word pack</div><div class="list"><button class="row" onclick="window.loadPrivateWords()"><div class="grow">${window.PRIVATE_WORDS_READY ? 'Replace word pack' : 'Load word pack'}<div class="sub">${window.PRIVATE_WORDS_READY ? 'Loaded on this device' : 'Not loaded yet'}</div></div></button></div>
+  <div class="lbl">Vocabulary</div><div class="list"><a class="row" href="vocabulary-sources.html">Dictionary and example credits</a><button class="row" onclick="window.loadPrivateWords()"><div class="grow">Import private vocabulary (optional)<div class="sub">Stored on this device. Progress stays in place.</div></div></button><p class="note" id="packStatus" role="status">${esc(window.PRIVATE_WORDS_STATUS || '')}</p></div>
   <div class="lbl">Characters</div><div class="seg" data-zscript><button data-v="simp" class="${S.script === 'simp' ? 'on' : ''}">简体 Simplified</button><button data-v="trad" class="${S.script === 'trad' ? 'on' : ''}">繁體 Traditional</button></div>
-  <p class="note">Traditional uses the forms supplied in your FireRed extraction (${V.filter(e => e.tc !== e.sc).length.toLocaleString()} words differ). Example sentences stay in Simplified.</p>
+  <p class="note">${V.filter(e => e.tc !== e.sc).length.toLocaleString()} entries have distinct Traditional forms. Example sentences keep their source script.</p>
   <div class="lbl">Theme</div>${seg('skin', SKINS)}
   <div class="list" style="margin-top:10px">${T('rcolor', 'Random word colour', 'New colour each question, never tied to a word')}</div>
   <div class="lbl">Feedback</div><div class="list">${R('fbOk', 'Correct', 0, 1000, 10)}${R('fbBad', 'Incorrect', 200, 3000, 50)}${T('skip', 'Tap to skip feedback', 'Tap anywhere or press Space')}${T('sound', 'Sound effects')}${T('haptic', 'Haptics', navigator.vibrate ? '' : 'Not supported in iPhone Safari')}${T('hud', 'Show speed meter')}</div>
   <div class="lbl">Pronunciation audio after answers</div>${seg('speak', [['off', 'Off'], ['miss', 'After a miss'], ['all', 'Every answer']])}
   <p class="note">${VOICE ? 'Chinese voice: ' + esc(VOICE.name) + ' (' + esc(VOICE.lang) + ')' : 'No Chinese voice found. iPhone: Settings › Accessibility › Spoken Content › Voices › Chinese.'} <button class="txtbtn" id="bSay" style="font-size:13px">Test 🔊</button></p>
-  <div class="lbl">Chinese vocabulary</div><div class="list"><div class="row"><div class="grow">FireRed SP extraction<div class="sub">${V.length.toLocaleString()} word forms · ${V.filter(e => !e.name).length.toLocaleString()} general-use · ${V.filter(e => e.name).length.toLocaleString()} names</div></div></div></div>
+  <p class="note">${V.length.toLocaleString()} Chinese entries · ${window.PRIVATE_WORDS_READY ? 'Private vocabulary' : 'CC-CEDICT'}</p>
   <button class="btn warn" id="bReset" style="width:100%;margin-top:10px">Reset Chinese progress on this device</button>
   <p class="note">Progress is stored only in Chinese Arena. v${APP_V} · ${navigator.serviceWorker && navigator.serviceWorker.controller ? 'works offline' : 'offline cache not active yet'}</p>`;
 }
@@ -1240,7 +1254,7 @@ function renderSettingsES(T, R, seg) {
   if (ZH) return renderSettingsZH(T, R, seg);
   const conf = V.filter(e => e.ver), sup = V.filter(e => !e.ver), ex = window.ES_EXCLUDED || [];
   $('#setBody').innerHTML = `
-  <div class="lbl">Word pack</div><div class="list"><button class="row" onclick="window.loadPrivateWords()"><div class="grow">${window.PRIVATE_WORDS_READY ? 'Replace word pack' : 'Load word pack'}<div class="sub">${window.PRIVATE_WORDS_READY ? 'Loaded on this device' : 'Not loaded yet'}</div></div></button></div>
+  <div class="lbl">Vocabulary</div><div class="list"><a class="row" href="vocabulary-sources.html">Dictionary and example credits</a><button class="row" onclick="window.loadPrivateWords()"><div class="grow">Import private vocabulary (optional)<div class="sub">Stored on this device. Progress stays in place.</div></div></button><p class="note" id="packStatus" role="status">${esc(window.PRIVATE_WORDS_STATUS || '')}</p></div>
   <div class="lbl">Theme</div>${seg('skin', SKINS)}
   <div class="list" style="margin-top:10px">${T('rcolor', 'Random word colour', 'New colour each question, never tied to a word')}</div>
   <div class="lbl">Feedback</div><div class="list">${R('fbOk', 'Correct', 0, 1000, 10)}${R('fbBad', 'Incorrect', 200, 3000, 50)}${T('skip', 'Tap to skip feedback', 'Tap anywhere or press Space')}${T('sound', 'Sound effects')}${T('haptic', 'Haptics', navigator.vibrate ? '' : 'Not supported in iPhone Safari')}${T('hud', 'Show speed meter')}</div>
@@ -1248,7 +1262,7 @@ function renderSettingsES(T, R, seg) {
   <p class="note">${VOICE ? 'Spanish voice: ' + esc(VOICE.name) + ' (' + esc(VOICE.lang) + ')' : 'No Spanish voice found. iPhone: Settings › Accessibility › Spoken Content › Voices › Spanish.'} <button class="txtbtn" id="bSay" style="font-size:13px">Test 🔊</button></p>
   <div class="lbl">Visual assistance shows</div><div class="list">${T('aImg', 'Subject icons')}${T('aBg', 'Subtle subject backgrounds')}${T('aHint', 'Subject and word-type label')}</div>
   <div class="lbl">Spanish vocabulary · ${V.filter(activeES).length} active</div><div class="list">
-    <div class="row"><div class="grow">${ES_LIB}<div class="sub">${conf.length} confirmed words from your HPOS sources</div></div></div>
+    <div class="row"><div class="grow">${ES_LIB}<div class="sub">${conf.length} confirmed entries available for study</div></div></div>
     ${T('unv', `Include supplement (${sup.length})`, 'Claude-authored advanced words for thin subjects. Unverified: kept separate until you review them')}
     ${SETS.map(s => `<div class="row"><div class="grow">${esc(s.name)}<div class="sub">${s.rows.length} imported words</div></div><button class="tog${s.off ? '' : ' on'}" data-set="${esc(s.name)}" aria-label="Use set"></button><button class="icon" data-del="${esc(s.name)}" aria-label="Remove">✕</button></div>`).join('')}</div>
   <div class="lbl">Excluded learning targets · ${ex.length}</div><div class="list">${ex.map(w => { const on = S.restored.includes(w); const has = V.some(e => e.xw === w); return `<div class="row"><div class="grow">${esc(w)}<div class="sub">${on ? 'Restored to practice' : 'Excluded from practice'}${has ? '' : ' · not in current sources'}</div></div><button class="tog${on ? ' on' : ''}" data-restore="${esc(w)}" aria-label="Restore"></button></div>`; }).join('')}</div>
@@ -1642,6 +1656,8 @@ function bind() {
   $('#wVis').addEventListener('click', ev => { const b = ev.target.closest('[data-vis]'); if (!b) return; const k = b.dataset.vis; S.wShow[k] = S.wShow[k] ? 0 : 1; saveS(); renderWords(); });
   $('#wClear').addEventListener('click', () => { SEL.clear(); saveSel(); drawWords(); });
   $('#wList').addEventListener('click', ev => {
+    const page = ev.target.closest('[data-wpage]');
+    if (page) { wordPage += Number(page.dataset.wpage); drawWords(); return; }
     const r = ev.target.closest('.wr'); if (!r) return;
     const k = r.dataset.k, e = BYK.get(k);
     if (ev.target.closest('.say')) { if (e) say(e.th); return; }

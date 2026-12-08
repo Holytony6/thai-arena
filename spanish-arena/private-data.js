@@ -28,17 +28,39 @@
     const out = document.getElementById('packStatus');
     if (out) out.textContent = message;
   }
-  window.activatePrivateWords = async form => {
+  let activating = false;
+  window.activatePrivateWords = form => {
     const field = form.elements.activationCode;
-    const button = form.querySelector('button');
-    if (button.disabled || window.PRIVATE_WORDS_READY) return;
     const code = field.value.trim();
     field.value = '';
+    return activate(code);
+  };
+  window.activateFromFile = async input => {
+    const file = input.files?.[0];
+    if (!file || activating || window.PRIVATE_WORDS_READY) return;
+    input.value = '';
+    if (file.size > 1024) {
+      status('Choose Arena Activation.json. For a full vocabulary file, use Recovery below.');
+      return;
+    }
+    let ticket;
+    try { ticket = JSON.parse(await file.text()); }
+    catch (_) { status('Could not read the activation file. Choose Arena Activation.json again.'); return; }
+    if (ticket?.schema !== 'arena-activation-v1' || typeof ticket.code !== 'string') {
+      status('This is not an Arena activation file.');
+      return;
+    }
+    await activate(ticket.code);
+  };
+  async function activate(code) {
+    if (activating || window.PRIVATE_WORDS_READY) return;
     if (!/^[A-Za-z0-9_-]{43}$/.test(code)) {
       status('Enter the complete 43-character activation code and try again.');
       return;
     }
-    button.disabled = true;
+    activating = true;
+    const controls = [...document.querySelectorAll('[data-activation-control]')];
+    controls.forEach(control => { control.disabled = true; });
     try {
       if (!crypto.subtle) throw new Error('Secure activation is unavailable in this browser.');
       status('Retrieving vocabulary…');
@@ -78,9 +100,10 @@
       location.reload();
     } catch (error) {
       status(error.message);
-      button.disabled = false;
+      activating = false;
+      controls.forEach(control => { control.disabled = false; });
     }
-  };
+  }
   window.importPrivateWords = async input => {
     const file = input.files?.[0];
     if (!file) return;

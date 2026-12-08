@@ -1,7 +1,7 @@
 /* Thai Arena. Vanilla JS, no build step. */
 'use strict';
 (() => {
-const APP_V = '2.3.2-es';
+const APP_V = '2.3.3-es';
 const APP_ID = 'spanish-arena';
 /* Each language has its own progress. */
 const LANG = 'es'; /* Spanish Arena is a standalone app: its language is fixed. */
@@ -966,7 +966,7 @@ function renderHome() {
   const zhNote = ZH ? `<p class="note">${V.length.toLocaleString()} word forms from your FireRed Chinese extraction · ${V.filter(e => !e.name).length.toLocaleString()} general-use · ${V.filter(e => e.name).length.toLocaleString()} names.</p>` : '';
   $('#homeBody').innerHTML = `
   ${langSwitch()}
-  ${window.PRIVATE_WORDS_READY ? `<p class="note" role="status">Private pack loaded · ${window.ES_VOCAB.length.toLocaleString()} entries · Build ${APP_V}</p>` : `<div class="packcard"><b>Vocabulary not activated</b><p>Enter your private activation code once in this app.</p><form autocomplete="off" onsubmit="event.preventDefault(); window.activatePrivateWords(this)"><label for="activationCode">Activation code</label> <input id="activationCode" name="activationCode" type="password" required autocapitalize="off" autocorrect="off" spellcheck="false"> <button class="btn" type="submit">Activate Vocabulary</button></form><details><summary>Import a recovery file</summary><label for="privateWordFile">Choose word pack</label> <input id="privateWordFile" type="file" accept=".json,application/json" onchange="window.importPrivateWords(this)"></details><p id="packStatus" class="note" role="status">${esc(window.PRIVATE_WORDS_STATUS || 'Your words are stored on this device for offline study.')}</p><small>Build ${APP_V}</small></div>`}
+  ${window.PRIVATE_WORDS_READY ? `<p class="note" role="status">Private pack loaded · ${window.ES_VOCAB.length.toLocaleString()} entries · Build ${APP_V}</p>` : `<div class="packcard"><b>Vocabulary not activated</b><p>Open your private activation file once in this app.</p><label class="btn" for="arenaActivationFile">Choose activation file</label> <input id="arenaActivationFile" data-activation-control type="file" accept=".json,application/json" onchange="window.activateFromFile(this)"><details><summary>Enter a code instead</summary><form autocomplete="off" onsubmit="event.preventDefault(); window.activatePrivateWords(this)"><label for="activationCode">Activation code</label> <input id="activationCode" name="activationCode" type="password" required autocapitalize="off" autocorrect="off" spellcheck="false"> <button class="btn" data-activation-control type="submit">Activate Vocabulary</button></form></details><details><summary>Import a recovery file</summary><label for="privateWordFile">Choose word pack</label> <input id="privateWordFile" type="file" accept=".json,application/json" onchange="window.importPrivateWords(this)"></details><p id="packStatus" class="note" role="status">${esc(window.PRIVATE_WORDS_STATUS || 'Your words are stored on this device for offline study.')}</p><small>Build ${APP_V}</small></div>`}
   <button class="hero" id="hPlay" ${window.PRIVATE_WORDS_READY ? '' : 'disabled'}><b>▶ Practice</b><span>${esc(quizSummary(q))}</span></button>
   <div class="tiles" style="margin-top:10px">
     <button class="tile" data-qk="due" ${o.due.length ? '' : 'disabled'}><b>${o.due.length}</b><span>Due for review</span></button>

@@ -1,0 +1,20 @@
+Hanzi 3D — third-party components and data
+
+1. Noto Sans CJK SC Bold / Noto Sans CJK TC Bold (fonts/NotoSansSC-Bold.otf, fonts/NotoSansTC-Bold.otf)
+   Source: https://github.com/notofonts/noto-cjk, release tag Sans2.004 (SubsetOTF), unmodified.
+   Licence: SIL Open Font License 1.1 — full text in fonts/LICENSE-OFL.txt
+
+2. three.js r170 (vendor/three.module.min.js, vendor/OrbitControls.js, vendor/RoomEnvironment.js)
+   Source: https://github.com/mrdoob/three.js tag r170, unmodified. Licence: MIT — vendor/LICENSE-three.txt
+
+3. opentype.js 1.3.4 (vendor/opentype.min.js)
+   Source: https://github.com/opentypejs/opentype.js tag 1.3.4, unmodified. Licence: MIT — vendor/LICENSE-opentype.txt
+
+4. Clipper 6.4.2 by Angus Johnson (vendor/clipper.js) — merges overlapping strokes before extrusion
+   Source: npm clipper-lib 6.4.2, unmodified. Licence: Boost Software License 1.0 — vendor/LICENSE-clipper.txt
+
+5. Dictionary data in vocab.js: pinyin, traditional forms and English meanings from CC-CEDICT
+   (https://www.mdbg.net/chinese/dictionary?page=cc-cedict), licensed CC BY-SA 4.0
+   (https://creativecommons.org/licenses/by-sa/4.0/). Meanings were shortened and some were
+   rewritten for brevity; those adaptations are shared under the same licence.
+   Seed glosses and the example sentences were written for this app.

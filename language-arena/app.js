@@ -1,14 +1,14 @@
 /* Thai Arena. Vanilla JS, no build step. */
 'use strict';
 (() => {
-const APP_V = '2.2.1-private';
-/* Language: Thai keeps its original 'la.' storage untouched; Spanish lives under 'la.es.' with independent progress. */
-const LANG = (() => { try { const l = localStorage.getItem('la.lang'); return l === 'es' || l === 'zh' ? l : 'th'; } catch (e) { return 'th'; } })();
+const APP_V = '2.2.2';
+/* Each language has its own progress. */
+const LANG = (() => { try { const l = localStorage.getItem('la.lang'); return l === 'zh' ? 'zh' : 'es'; } catch (e) { return 'es'; } })();
 const ZH = LANG === 'zh', SP = LANG === 'es';
 const ES = SP || ZH; /* shared non-Thai engine */
 const PFX = ZH ? 'la.zh.' : SP ? 'la.es.' : 'la.';
 const SHARED_UI = ['skin', 'fbOk', 'fbBad', 'skip', 'hud', 'sound', 'haptic', 'rcolor', 'aBg', 'aImg', 'aHint'];
-function setLang(l) { if (l !== 'es' && l !== 'th' && l !== 'zh') return; try { localStorage.setItem('la.lang', l); } catch (e) { /* ignore */ } saveStats(true); location.reload(); }
+function setLang(l) { if (l !== 'es' && l !== 'zh') return; try { localStorage.setItem('la.lang', l); } catch (e) { /* ignore */ } saveStats(true); location.reload(); }
 const INTERFACE_COLLECTION = 'Personal Digital Environment';
 const STARTER = 'Starter deck';
 
@@ -947,7 +947,7 @@ function renderHome() {
   $('#homeBody').innerHTML = `
   ${langSwitch()}
   <button class="go" onclick="window.loadPrivateWords()">Load my private word pack</button><p class="note">${window.PRIVATE_WORDS_READY ? "Your word pack is saved on this device." : "Choose Language-Arena-Private-Words.json from iCloud Drive to load Spanish and Chinese."}</p>
-  <button class="hero" id="hPlay"><b>▶ Practice</b><span>${esc(quizSummary(q))}</span></button>
+  <button class="hero" id="hPlay" ${window.PRIVATE_WORDS_READY ? '' : 'disabled'}><b>▶ Practice</b><span>${esc(quizSummary(q))}</span></button>
   <div class="tiles" style="margin-top:10px">
     <button class="tile" data-qk="due" ${o.due.length ? '' : 'disabled'}><b>${o.due.length}</b><span>Due for review</span></button>
     <button class="tile" data-qk="star" ${stars.length ? '' : 'disabled'}><b>${stars.length}</b><span>★ My Words</span></button>
@@ -963,7 +963,7 @@ function renderHome() {
   $('#hPlay').onclick = () => startSession();
 }
 function langSwitch() {
-  return `<div class="seg langseg" data-langsw><button data-v="th" class="${LANG === 'th' ? 'on' : ''}"><span class="thl">ไทย</span> Thai</button><button data-v="es" class="${SP ? 'on' : ''}">Español</button><button data-v="zh" class="${ZH ? 'on' : ''}">中文</button></div>`;
+  return `<div class="seg langseg" data-langsw><button data-v="es" class="${SP ? 'on' : ''}">Español</button><button data-v="zh" class="${ZH ? 'on' : ''}">中文</button></div>`;
 }
 
 /* ---------------- progress ---------------- */
@@ -1213,7 +1213,7 @@ function renderSettingsZH(T, R, seg) {
   <p class="note">${VOICE ? 'Chinese voice: ' + esc(VOICE.name) + ' (' + esc(VOICE.lang) + ')' : 'No Chinese voice found. iPhone: Settings › Accessibility › Spoken Content › Voices › Chinese.'} <button class="txtbtn" id="bSay" style="font-size:13px">Test 🔊</button></p>
   <div class="lbl">Chinese vocabulary</div><div class="list"><div class="row"><div class="grow">FireRed SP extraction<div class="sub">${V.length.toLocaleString()} word forms · ${V.filter(e => !e.name).length.toLocaleString()} general-use · ${V.filter(e => e.name).length.toLocaleString()} names</div></div></div></div>
   <button class="btn warn" id="bReset" style="width:100%;margin-top:10px">Reset Chinese progress on this device</button>
-  <p class="note">Chinese progress is stored separately from Thai and Spanish. v${APP_V} · ${navigator.serviceWorker && navigator.serviceWorker.controller ? 'works offline' : 'offline cache not active yet'}</p>`;
+  <p class="note">Chinese progress is stored separately from Spanish. v${APP_V} · ${navigator.serviceWorker && navigator.serviceWorker.controller ? 'works offline' : 'offline cache not active yet'}</p>`;
 }
 function renderSettingsES(T, R, seg) {
   if (ZH) return renderSettingsZH(T, R, seg);
@@ -1234,7 +1234,7 @@ function renderSettingsES(T, R, seg) {
   <div class="btn2" style="margin-top:8px"><button class="btn" id="bImport">Import Spanish vocabulary</button><button class="btn" id="bTemplate">CSV template</button></div>
   <p class="note">CSV, Excel (.xlsx) or JSON with Spanish and English columns (definition optional). Files stay on this device.</p>
   <button class="btn warn" id="bReset" style="width:100%;margin-top:10px">Reset Spanish progress on this device</button>
-  <p class="note">Spanish progress is stored separately from Thai. v${APP_V} · ${navigator.serviceWorker && navigator.serviceWorker.controller ? 'works offline' : 'offline cache not active yet'}</p>`;
+  <p class="note">Spanish progress is stored separately from Chinese. v${APP_V} · ${navigator.serviceWorker && navigator.serviceWorker.controller ? 'works offline' : 'offline cache not active yet'}</p>`;
 }
 
 /* ---------------- import: vocabulary ---------------- */
@@ -1527,7 +1527,7 @@ function bind() {
 
   document.addEventListener('click', ev => {
     const go = ev.target.closest('[data-go]'); if (go) { if (CUR === 'play') finish(); show(go.dataset.go); return; }
-    const lg = ev.target.closest('[data-langsw] [data-v]'); if (lg) { if (lg.dataset.v !== LANG && (lg.dataset.v === 'es' || lg.dataset.v === 'th' || lg.dataset.v === 'zh')) setLang(lg.dataset.v); return; }
+    const lg = ev.target.closest('[data-langsw] [data-v]'); if (lg) { if (lg.dataset.v !== LANG && (lg.dataset.v === 'es' || lg.dataset.v === 'zh')) setLang(lg.dataset.v); return; }
     const sg = ev.target.closest('[data-subjgo]');
     if (sg) { S.quiz.subj = [sg.dataset.subjgo]; S.quiz.subjAll = 0; S.quiz.types = []; S.quiz.set = 'all'; saveS(); show('quiz'); return; }
     const qs = ev.target.closest('[data-qsubj] [data-v]');

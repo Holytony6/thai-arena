@@ -36,12 +36,13 @@
 </section>
 
 <section id="words" class="scr">
-  <header class="top"><h1>Words</h1><button class="txtbtn" id="wSelect">Select</button></header>
+  <header class="top"><h1 id="wTitle">Words</h1><button class="txtbtn" id="wReview" hidden>Review</button><button class="txtbtn" id="wSelect">Select</button></header>
   <div class="wtools">
     <div class="seg cats" id="wCats"></div>
     <div class="chips" id="wSubj" hidden></div>
     <input id="wSearch" type="search" placeholder="Search Thai, English or roman" autocomplete="off" autocapitalize="off" spellcheck="false">
     <div class="chips" id="wFilt"></div>
+    <div class="chips" id="wRev" hidden></div>
     <div class="chips" id="wVis" hidden></div>
   </div>
   <div class="wlist" id="wList"></div>
@@ -99,11 +100,13 @@
 </nav>
 </div>
 <div id="toast" role="status"></div>
+<div id="laterDrawer" hidden><aside class="ldp" aria-label="Later study"><div class="ldh"><b>Later study</b><button class="icon" data-laterclose aria-label="Close">✕</button></div><button class="row" data-laterpick><div class="grow">Ideas and reasoning<div class="sub" id="laterN"></div></div>›</button><p class="note">Kept out of the main word list until you open it here.</p></aside></div>
 <input type="file" id="fileVocab" accept=".csv,.tsv,.txt,.md,.markdown,.xlsx,.json" multiple hidden>
 <input type="file" id="fileBackup" accept=".json,application/json" hidden>
 <input type="file" id="privateRecoveryFile" accept=".json,application/json" hidden onchange="window.importPrivateWords(this)">
 <script src="vocab.js"></script>
 <script src="public-vocab.js"></script>
+<script src="verb-forms.js"></script>
 <script src="private-data.js"></script>
 </body>
 </html>

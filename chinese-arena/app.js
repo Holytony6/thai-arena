@@ -1,7 +1,7 @@
 /* Thai Arena. Vanilla JS, no build step. */
 'use strict';
 (() => {
-const APP_V = '2.4.0-zh';
+const APP_V = '2.5.0-zh';
 const APP_ID = 'chinese-arena';
 /* Each language has its own progress. */
 const LANG = 'zh'; /* Chinese Arena is a standalone app: its language is fixed. */
@@ -113,6 +113,10 @@ const saveS = () => { try { localStorage.setItem(PFX + 'ui', JSON.stringify(Obje
 let STAR = new Set(store.get('stars', []));
 let SEL = new Set(store.get('sel', []));
 const saveStars = () => store.set('stars', [...STAR]);
+/* Chinese: recognition abilities + memory level per word (independent of quiz progress) */
+let ZK = ZH ? store.get('zknow', {}) : {};
+const saveZK = () => store.set('zknow', ZK);
+if (ZH && !S.zSimp1) { S.script = 'simp'; S.zSimp1 = 1; saveS(); }
 const saveSel = () => store.set('sel', [...SEL]);
 
 /* ---------------- vocabulary model ---------------- */
@@ -200,6 +204,22 @@ const pyKey = s => String(s || '').toLowerCase().split('/')[0].replace(/[^a-zā�
 const pyBare = s => pyKey(s).replace(/[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü]/g, c => TONE[c][0]).replace(/[0-9]/g, '');
 const pyNum = s => { /* tone-marked or numbered pinyin → toneless letters + tones in order */ let t = ''; for (const c of pyKey(s)) { if (TONE[c]) t += TONE[c][1] || ''; else if (/[1-5]/.test(c)) t += c === '5' ? '' : c; } return t; };
 const isHan = s => /[㐀-鿿豈-﫿]/.test(s);
+/* short English: most common meaning in 1-3 words; other common meanings on tap; full definition never shown */
+const SENSES = en => String(en || '').split(/;|\//).map(x => x.replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/\bCL:.*$/, '').replace(/\b(also pr|variant of|see also|abbr\. for)\b.*$/i, '').replace(/\s+/g, ' ').replace(/^[\s,.]+|[\s,.]+$/g, ''))
+  .filter(x => x && !/^(surname|old variant|used in|erhua)/i.test(x));
+const nW = x => x.replace(/^to /, '').split(' ').length;
+const PREP = /\s+(at|in|on|to|for|with|of|from|about|into|by|over|as|and|or|the|a)$/;
+function shortEn(en) {
+  const ss = SENSES(en); let s1 = ss.find(x => nW(x) <= 3 && !/^[A-Z]/.test(x)) || ss.find(x => nW(x) <= 3) || (ss[0] || '').split(' ').slice(0, 3).join(' ');
+  if (!s1) { /* grammar words whose meanings are all notes, e.g. 了 "(completed action marker)" */
+    const notes = (String(en || '').match(/\(([^()]+)\)/g) || []).map(x => x.slice(1, -1).replace(/^(used|bound form)\b.*$/i, '').trim()).filter(Boolean);
+    s1 = notes.find(x => x.split(' ').length <= 3) || (notes[0] || '').split(' ').slice(0, 3).join(' ');
+  }
+  s1 = s1 || String(en || '').split(/[;,]/)[0].split(' ').slice(0, 3).join(' ');
+  return s1.replace(PREP, '').replace(PREP, '') || s1;
+}
+function moreEn(en, first) { const out = []; for (let x of SENSES(en)) { x = x.replace(PREP, ''); if (!x || x === first || /^[A-Z]/.test(x) && x.includes(',') || out.includes(x) || x.split(' ').length > 5) continue; out.push(x); if (out.length >= 3) break; } return out; }
+const dispEn = e => (ZH && e.en1) || e.en;
 function mkEntryZH(a) {
   const [id, sc, tc, py, en, pos, cat, freq, name, ex, exPy, exEn] = a;
   const topic = SUBJ[cat] ? cat : '';
@@ -210,6 +230,7 @@ function mkEntryZH(a) {
     pic: (window.ZH_IMAGES || {})[id] || '', ex: ex || '', exEn: exEn || '', exPy: exPy || '', ver: true, set: source, digital: null, subj: topic ? [topic] : [], syn: [], ant: [], synSrc: '', reg: SUBJ[cat]?.label || cat, note: '', cz: ex ? sc : '', xw: '', name: !!name, nfreq: freq
   };
   e.excl = false; e.lvl = 2; e.pos = ZH_POS[pos] || 'other'; e.sem = [];
+  e.en1 = shortEn(en); e.enMore = moreEn(en, e.en1);
   e.gl = glossSet(e.en); e.rk = pyKey(py); e.rb = pyBare(py); e.hd = sc;
   e.words = new Set(e.gl.join(' ').split(' ').filter(w => w.length > 2 && !STOP.has(w)));
   e.alt = py;
@@ -411,7 +432,7 @@ function rankedES(e, cands, mode, top, diff) {
 }
 function makeOptionsES(e, mode, diff) {
   const zc = ZH ? zvis() : null, han = x => (zc.ch ? x.th : x.ro);
-  const as = x => (ZH ? (mode === '1' ? { a: x.en } : mode === '2' ? { a: x.ro } : mode === '3' ? { a: x.en, b: x.ro } : { a: han(x), b: zc.ch && zc.py ? x.ro : '' })
+  const as = x => (ZH ? (mode === '1' ? { a: dispEn(x) } : mode === '2' ? { a: x.ro } : mode === '3' ? { a: dispEn(x), b: x.ro } : { a: han(x), b: zc.ch && zc.py ? x.ro : '' })
     : mode === '1' ? { a: x.en } : mode === '2' ? { a: x.ro } : mode === '3' ? { a: x.en, b: x.alt } : mode === '4' ? { a: x.cz.toLowerCase() } : { a: x.th });
   const correct = Object.assign(as(e), { ok: 1 }, ZH ? { e } : {});
   const opts = [correct], seen = new Set([optKey(correct)]);
@@ -436,10 +457,10 @@ function makeOptionsES(e, mode, diff) {
 }
 function makeOptions(e, mode, diff) {
   if (ES) return makeOptionsES(e, mode, diff);
-  const correct = mode === '1' ? { a: e.en, ok: 1 } : mode === '2' ? { a: e.ro, ok: 1 } : { a: e.en, b: e.ro, ok: 1 };
+  const correct = mode === '1' ? { a: dispEn(e), ok: 1 } : mode === '2' ? { a: e.ro, ok: 1 } : { a: dispEn(e), b: e.ro, ok: 1 };
   const opts = [correct], seen = new Set([optKey(correct)]);
   const push = o => { if (!o.a || opts.length >= 4) return false; const k = optKey(o); if (seen.has(k)) return false; seen.add(k); opts.push(o); return true; };
-  const asOpt = x => (mode === '1' ? { a: x.en } : mode === '2' ? { a: x.ro } : { a: x.en, b: x.ro });
+  const asOpt = x => (mode === '1' ? { a: dispEn(x) } : mode === '2' ? { a: x.ro } : { a: dispEn(x), b: x.ro });
   const pool = SES.dpool.length >= 8 ? SES.dpool : V;
   const cands = [];
   for (const x of pool) if (x !== e && canMode(x, mode) && !clash(e, x, mode)) cands.push(x);
@@ -449,10 +470,10 @@ function makeOptions(e, mode, diff) {
       for (const x of ranked(e, cands, '2', 6)) push({ a: x.ro });
     } else if (mode === '3') {
       const simM = ranked(e, cands, '1', 5), vars = shuffle(romVariants(e.ro));
-      if (vars[0]) push({ a: e.en, b: vars[0] });
-      if (simM[0]) push({ a: simM[0].en, b: e.ro });
-      for (const x of ranked(e, cands, '2', 6)) if (push({ a: x.en, b: x.ro })) break;
-      for (const x of simM.slice(1)) push({ a: x.en, b: x.ro });
+      if (vars[0]) push({ a: dispEn(e), b: vars[0] });
+      if (simM[0]) push({ a: dispEn(simM[0]), b: e.ro });
+      for (const x of ranked(e, cands, '2', 6)) if (push({ a: dispEn(x), b: x.ro })) break;
+      for (const x of simM.slice(1)) push({ a: dispEn(x), b: x.ro });
     } else {
       for (const x of ranked(e, cands, '1', 7)) push(asOpt(x));
     }
@@ -614,20 +635,20 @@ function scheduleNext() { setTimeout(() => { if (SES && !NEXT && state !== 'idle
 
 function revealHTML(e, full) {
   if (ZH) {
-    let h = '<b class="zh">' + esc(e.th) + '</b>' + (e.tc !== e.sc ? ' <span class="zalt">' + esc(S.script === 'trad' ? e.sc : e.tc) + '</span>' : '') + ' · <span class="ro">' + esc(e.ro) + '</span> · ' + esc(e.en);
+    let h = '<b class="zh">' + esc(e.th) + '</b>' + (e.tc !== e.sc ? ' <span class="zalt">' + esc(S.script === 'trad' ? e.sc : e.tc) + '</span>' : '') + ' · <span class="ro">' + esc(e.ro) + '</span> · ' + esc(dispEn(e));
     if (full && e.ex) h += '<span class="ex"><span class="zh">' + esc(e.ex) + '</span>' + (e.exPy ? ' · ' + esc(e.exPy) : '') + (e.exEn ? ' · ' + esc(e.exEn) : '') + '</span>';
     return h;
   }
   if (ES) {
     const parts = ['<b>' + esc(e.th) + '</b>'];
-    if (!SES.hideEn || full === 'force') parts.push(esc(e.en));
+    if (!SES.hideEn || full === 'force') parts.push(esc(dispEn(e)));
     let h = parts.join(' · ');
     if ((!SES.hideRo || full === 'force') && e.ro) h += '<span class="ex">' + esc(e.ro) + (e.syn.length ? ' · ≈ ' + esc(e.syn.slice(0, 2).join(', ')) : '') + '</span>';
     if (full && e.ex) h += '<span class="ex">' + esc(e.ex) + (e.exEn && !SES.hideEn ? ' · ' + esc(e.exEn) : '') + '</span>';
     return h;
   }
   const parts = [];
-  if (!SES.hideEn || full === 'force') parts.push('<b>' + esc(e.en) + '</b>');
+  if (!SES.hideEn || full === 'force') parts.push('<b>' + esc(dispEn(e)) + '</b>');
   if (!SES.hideRo || full === 'force') parts.push('<span class="ro">' + esc(e.ro) + '</span>');
   let h = parts.join(' · ');
   if (full && e.ex) h += '<span class="ex"><span class="thl">' + esc(e.ex) + '</span>' + (e.exEn && !SES.hideEn ? ' · ' + esc(e.exEn) : '') + '</span>';
@@ -682,7 +703,7 @@ function renderQ(q) {
 
 /* Re-render the current question after a display switch: same word, same answer, same position. */
 function refreshZH() {
-  const q = Q, map = { '1': o => ({ a: o.e.en }), '2': o => ({ a: o.e.ro }), '3': o => ({ a: o.e.en, b: o.e.ro }) };
+  const q = Q, map = { '1': o => ({ a: dispEn(o.e) }), '2': o => ({ a: o.e.ro }), '3': o => ({ a: dispEn(o.e), b: o.e.ro }) };
   const v = zvis();
   if (SES.fmt === 'mc' && q.opts.length && q.opts[0].e) q.opts = q.opts.map(o => Object.assign(o, map[q.mode] ? map[q.mode](o) : { a: v.ch ? o.e.th : o.e.ro, b: v.ch && v.py ? o.e.ro : '' }));
   const keep = shownAt; SES.qn--; renderQZH(q, performance.now()); shownAt = keep; SES.recent.pop();
@@ -693,19 +714,20 @@ function renderQZH(q, t0) {
   $('#zVis').innerHTML = zvisBar();
   let main = '', sub = [];
   const chW = e.th, pyW = e.ro;
-  if (q.mode === '5') { main = e.en; if (v.py) sub.push(pyW); }
+  if (q.mode === '5') { main = dispEn(e); if (v.py) sub.push(pyW); }
   else if (q.mode === '4') {
     main = (v.ch ? e.ex : e.exPy || e.ex).replace(v.ch ? e.sc : e.ro, '_____');
     if (v.en && e.exEn) sub.push(e.exEn);
   } else {
     main = v.ch ? chW : (v.py && q.mode === '1' ? pyW : '');
     if (v.ch && v.py && q.mode === '1') sub.push(pyW);
-    if (v.en && q.mode === '2') sub.push(e.en);
+    if (v.en && q.mode === '2') sub.push(dispEn(e));
   }
   const audioOnly = !main || q.mode !== '5' && q.mode !== '4' && SES.listen;
   w.textContent = audioOnly ? chW : main;
   w.classList.toggle('hid', audioOnly);
-  w.classList.toggle('sent', q.mode === '4' || (q.mode === '5' && e.en.length > 22));
+  w.classList.toggle('sent', q.mode === '4' || (q.mode === '5' && dispEn(e).length > 22));
+  w.style.setProperty('--zn', Math.max(1, [...w.textContent].length));
   w.lang = q.mode === '5' ? 'en' : S.script === 'trad' ? 'zh-Hant' : 'zh-Hans';
   const L = w.textContent.length;
   w.style.setProperty('--wf', q.mode === '5' ? (L <= 10 ? 0.6 : 0.45) : L <= 2 ? 1 : L <= 4 ? 0.84 : L <= 6 ? 0.66 : 0.5);
@@ -1020,7 +1042,7 @@ function renderProgress() {
   <div class="lbl">Known by type</div><div class="list">${cat}</div>
   ${SP ? `<div class="lbl">Known by subject</div><div class="list">${ES_SUBJ.map(s => { const all = V.filter(e => e.ver && activeES(e) && e.subj.includes(s.id)); if (!all.length) return ''; const known = all.filter(e => status(e) === 'known').length; const tried = all.filter(e => ST[e.k] && ST[e.k].n); const nn = tried.reduce((a, e) => a + ST[e.k].n, 0), cc = tried.reduce((a, e) => a + ST[e.k].c, 0); return `<button class="row" data-subjgo="${s.id}">${subjIcon(s.id)}<div class="grow">${esc(s.label)}<div class="bar"><i style="width:${pct(known, all.length)}%"></i></div></div><div class="num">${known}/${all.length}<br>${nn ? pct(cc, nn) + '%' : '–'}</div></button>`; }).join('')}</div>` : ''}
   <div class="lbl">Assisted vs unassisted</div><div class="list"><div class="row"><div class="grow">Without visual hints</div><div class="num">${un ? pct(uc, un) + '%' : '–'}</div></div><div class="row"><div class="grow">With visual hints</div><div class="num">${an ? pct(ac, an) + '%' : '–'}</div></div></div>
-  <div class="lbl">Difficult words</div><div class="list">${weak.slice(0, 30).map(e => { const s = ST[e.k]; return `<div class="row"><span class="th">${esc(e.th)}</span><div class="grow">${esc(e.en)}<div class="sub">${esc(e.ro)}</div></div><div class="num">${pct(s.c, s.n)}%<br>${fmtS(s.rt)}</div></div>`; }).join('') || '<div class="row"><div class="grow sub">None yet.</div></div>'}</div>
+  <div class="lbl">Difficult words</div><div class="list">${weak.slice(0, 30).map(e => { const s = ST[e.k]; return `<div class="row"><span class="th">${esc(e.th)}</span><div class="grow">${esc(dispEn(e))}<div class="sub">${esc(e.ro)}</div></div><div class="num">${pct(s.c, s.n)}%<br>${fmtS(s.rt)}</div></div>`; }).join('') || '<div class="row"><div class="grow sub">None yet.</div></div>'}</div>
   <div class="lbl">Recent sessions</div><div class="list">${HIST.slice(0, 10).map(h => `<div class="row"><div class="grow">${new Date(h.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}<div class="sub">${KIND_LABEL[h.mode] || h.mode} · ${FMT_LABEL[h.fmt] || 'Multiple choice'} · ${h.diff} · ${h.n} q</div></div><div class="num">${h.acc}% · ${h.cpm}/min<br>${fmtS(h.med)}</div></div>`).join('') || '<div class="row"><div class="grow sub">No sessions yet.</div></div>'}</div>
   <div class="lbl">Measured speed (last session)</div><div class="list">
     <div class="row"><div class="grow">Tap → green/red<div class="sub">target under 50 ms</div></div><div class="num">${fmtMs(median(P.inp || []))}</div></div>
@@ -1073,7 +1095,7 @@ function renderQuiz() {
 }
 
 function subjChips(sel, attr) {
-  return ES_SUBJ.map(s => `<button class="chip ichip${sel.includes(s.id) ? ' on' : ''}" ${attr}="${s.id}">${subjIcon(s.id)}${esc(s.label)}</button>`).join('');
+  return ES_SUBJ.filter(s => !(ZH && s.id === 'abstract')).map(s => `<button class="chip ichip${sel.includes(s.id) ? ' on' : ''}" ${attr}="${s.id}">${subjIcon(s.id)}${esc(s.label)}</button>`).join('');
 }
 function renderQuizES(seg, T, nStar, nSel) {
   const q = S.quiz, nDiff = counts().diff.length;
@@ -1113,11 +1135,68 @@ function renderWords() {
   drawWords();
 }
 const VIS = [['es', 'Español'], ['en', 'English'], ['d', 'Definición'], ['syn', 'Sinónimos'], ['ant', 'Antónimos'], ['ex', 'Examples'], ['au', 'Audio'], ['img', 'Icons']];
+/* ---------- Chinese: tap a word -> more meanings, tense examples, abilities, memory level ---------- */
+let ZXOPEN = '', revMode = false;
+const ABIL = [['c', 'Characters'], ['p', 'Pronunciation'], ['m', 'Meaning'], ['l', 'Listening']];
+const MEMS = [['active', 'Active recall'], ['recog', 'Recognition'], ['fam', 'Familiar'], ['unk', 'Unknown']];
+const MEM_SHORT = { active: 'Active', recog: 'Recognize', fam: 'Familiar', unk: 'Unknown' };
+const zkGet = k => ZK[k] || {};
+function zkSet(k, f, v) { const o = Object.assign({}, ZK[k]); if (v) o[f] = v; else delete o[f]; if (Object.keys(o).length) ZK[k] = o; else delete ZK[k]; saveZK(); }
+const assessed = k => !!ZK[k];
+/* Mandarin has no conjugation: time is shown with time words and aspect (了 / 正在 / 会). */
+const ZV_NOPROG = new Set('知道 认识 喜欢 爱 觉得 认为 相信 希望 想 想要 明白 懂 记得 忘记 怕 害怕 担心 同意 讨厌 羡慕 来 去 到 死 发现 看见 听见 遇到 成功 失败 开始 结束 出现 消失 属于 存在 拥有 具有 了解 理解 感觉 以为 打算 决定 愿意 恨 关心 后悔 满意 习惯 看到 听到 找到 得到 收到 回来 回去 离开 到达 出生'.split(' '));
+const ZV_HABIT = new Set('喜欢 爱 觉得 认为 相信 希望 想 想要 怕 害怕 担心 讨厌 羡慕 恨 关心 习惯 感觉 以为 认识 懂 了解'.split(' '));
+const ZV_SKIP = new Set('是 叫 姓 像 在 会 能 可以 要 应该 必须 敢 肯 得 该 可 有 没有 给 让 被 把 使 令 当 成为 作为 等于 为 好像 似乎 不能 不要 不会 别 请 需要 值得 叫做 称为 不用 可能 能够 应当 需'.split(' '));
+function tenseExamples(e) {
+  if (e.pos !== 'verbs' || ZV_SKIP.has(e.sc)) return null;
+  const vs = SENSES(e.en).filter(x => /^to \S/.test(x)); const sense = vs.find(x => !PREP.test(x)) || (vs[0] || '').replace(PREP, ''); if (!sense) return null;
+  const words = sense.slice(3).replace(/\bsb\b/g, 'someone').replace(/\bsth\b/g, 'something').split(' ');
+  const F = (window.ZH_VERB_FORMS || {})[words[0].toLowerCase()]; if (!F) return null;
+  const rest = words.slice(1).join(' '), en = (w) => (w + (rest ? ' ' + rest : '')).trim();
+  const v = e.sc, vt = e.tc || e.sc, py = e.ro.replace(/\s+/g, '');
+  if (ZV_HABIT.has(v)) return [
+    ['Past', '我以前' + v + '。', '我以前' + vt + '。', 'Wǒ yǐqián ' + py + '.', 'I used to ' + en(words[0]) + '.'],
+    ['Present', '我现在' + v + '。', '我現在' + vt + '。', 'Wǒ xiànzài ' + py + '.', 'Now I ' + en(words[0]) + '.'],
+    ['Future', '我以后会' + v + '。', '我以後會' + vt + '。', 'Wǒ yǐhòu huì ' + py + '.', 'Later I will ' + en(words[0]) + '.']];
+  return [
+    ['Past', '我昨天' + v + '了。', '我昨天' + vt + '了。', 'Wǒ zuótiān ' + py + ' le.', 'Yesterday I ' + en(F[0]) + '.'],
+    ZV_NOPROG.has(v) ? ['Present', '我现在' + v + '。', '我現在' + vt + '。', 'Wǒ xiànzài ' + py + '.', 'I ' + en(words[0]) + ' now.']
+      : ['Present', '我现在正在' + v + '。', '我現在正在' + vt + '。', 'Wǒ xiànzài zhèngzài ' + py + '.', 'Right now I am ' + en(F[1]) + '.'],
+    ['Future', '我明天会' + v + '。', '我明天會' + vt + '。', 'Wǒ míngtiān huì ' + py + '.', 'Tomorrow I will ' + en(words[0]) + '.']];
+}
+function zxHTML(e) {
+  const z = zkGet(e.k), tx = tenseExamples(e), trad = S.script === 'trad';
+  const more = e.enMore.length ? e.enMore.map(esc).join(' · ') : 'No other common meanings';
+  const ex = tx ? `<details class="wxv"${S.zxOpen ? ' open' : ''}><summary>Past · present · future</summary><div class="wxt"><button class="chip vis${S.zxPy !== 0 ? ' on' : ''}" data-zx="py">${S.zxPy !== 0 ? '◉' : '○'} Pīnyīn</button><button class="chip vis${S.zxEn !== 0 ? ' on' : ''}" data-zx="en">${S.zxEn !== 0 ? '◉' : '○'} English</button></div>` +
+    tx.map(([t, sc, tc, py, en]) => `<div class="wxs"><span class="wxl">${t}</span><div><div class="zh">${esc(trad ? tc : sc)}</div>${S.zxPy !== 0 ? `<div class="wxp">${esc(py)}</div>` : ''}${S.zxEn !== 0 ? `<div class="wxe">${esc(en)}</div>` : ''}</div></div>`).join('') +
+    '<p class="note">Time words + 了 / 正在 / 会 — Mandarin verbs never change form. Some verbs usually take an object.</p></details>' : '';
+  return `<div class="wx" data-k="${esc(e.k)}"><div class="wxm">${more}</div>${ex}` +
+    `<div class="wxh">I can…</div><div class="wxa">${ABIL.map(([f, l]) => `<button class="chip ab${z[f] ? ' on' : ''}" data-ab="${f}" aria-pressed="${z[f] ? 'true' : 'false'}">${z[f] ? '✓' : '○'} ${l}</button>`).join('')}</div>` +
+    `<div class="wxh">Memory</div><div class="seg wxmem">${MEMS.map(([m, l]) => `<button data-mem="${m}" class="${z.mem === m ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
+}
+/* Review: filter by memory level and by each ability independently; unassessed words are kept apart */
+function revMatch(e) {
+  const R = S.zRev || {}, z = ZK[e.k];
+  if ((R.mem || 'all') === 'none') return !z;
+  if (!z) return false;
+  if (R.mem && R.mem !== 'all' && z.mem !== R.mem) return false;
+  for (const [f] of ABIL) { const want = (R.ab || {})[f] || 0; if (want === 1 && !z[f]) return false; if (want === -1 && z[f]) return false; }
+  return true;
+}
+function revChips() {
+  const R = S.zRev || {}, m = R.mem || 'all', n = Object.keys(ZK).filter(k => BYK.has(k)).length;
+  return '<div class="rrow">' + [['all', 'All assessed · ' + n]].concat(MEMS).concat([['none', 'Unassessed · ' + (V.length - n)]]).map(([k, l]) => `<button class="chip${m === k ? ' on' : ''}" data-rm="${k}">${l}</button>`).join('') + '</div>' +
+    (m === 'none' ? '' : '<div class="rrow">' + ABIL.map(([f, l]) => { const w = (R.ab || {})[f] || 0; return `<button class="chip${w ? ' on' : ''}" data-ra="${f}">${w === 1 ? '✓' : w === -1 ? '✗' : '·'} ${l}</button>`; }).join('') + '</div>');
+}
 function renderWordsZH() {
   $('#wCats').innerHTML = [['all', 'All', '']].concat(MAIN).map(([k, l, z]) => `<button data-v="${k}" class="${S.wCat === k ? 'on' : ''}">${l}${z ? ' <small>' + z + '</small>' : ''}</button>`).join('');
-  $('#wSubj').hidden = !ES_SUBJ.length;
-  $('#wSubj').innerHTML = subjChips(S.wSubj, 'data-ws');
+  $('#wSubj').hidden = !ES_SUBJ.length || revMode;
+  $('#wSubj').innerHTML = S.wLater ? `<button class="chip ichip on" data-laterx>${subjIcon('abstract')}Ideas and reasoning ✕</button><span class="note">Later study</span>`
+    : subjChips(S.wSubj, 'data-ws') + '<button class="chip" data-later aria-label="Later study">☰ Later</button>';
   $('#wVis').hidden = false;
+  $('#wFilt').hidden = revMode; $('#wRev').hidden = !revMode;
+  $('#wReview').textContent = revMode ? 'Words' : 'Review'; $('#wTitle').textContent = revMode ? 'Review' : 'Words';
+  if (revMode) $('#wRev').innerHTML = revChips();
   $('#wFilt').innerHTML = [['all', 'All'], ['starred', '★ Starred'], ['known', 'Known'], ['learning', 'Learning'], ['difficult', 'Difficult'], ['new', 'New']].map(([k, l]) => `<button class="chip${S.wFilt === k ? ' on' : ''}" data-v="${k}">${l}</button>`).join('');
   $('#wVis').innerHTML = [['ch', S.script === 'trad' ? '漢字' : '汉字'], ['py', 'Pīnyīn'], ['en', 'English'], ['au', 'Audio']].map(([k, l]) => `<button class="chip vis${S.zw[k] ? ' on' : ''}" data-zw="${k}">${S.zw[k] ? '◉' : '○'} ${l}</button>`).join('') +
     `<button class="chip" data-zsc>${S.script === 'trad' ? '繁體 Traditional' : '简体 Simplified'}</button>`;
@@ -1139,13 +1218,15 @@ function pageWords(list, render) {
 }
 function drawWordsZH() {
   const raw = $('#wSearch').value.trim().toLowerCase(), qb = isHan(raw) ? raw : pyBare(raw) || raw;
-  let list = V.filter(e => subjMatch(e, S.wSubj, S.wSubjAll) && (S.wCat === 'all' || e.pos === S.wCat) && (S.wFilt === 'all' || (S.wFilt === 'starred' ? STAR.has(e.k) : status(e) === S.wFilt)) &&
-    (!raw || e.q.includes(raw) || (!isHan(raw) && e.q.includes(qb))));
+  const later = e => e.subj.includes('abstract');
+  let list = V.filter(e => (S.wCat === 'all' || e.pos === S.wCat) && (!raw || e.q.includes(raw) || (!isHan(raw) && e.q.includes(qb))) && (revMode ? revMatch(e) :
+    (S.wLater ? later(e) : !later(e) && subjMatch(e, S.wSubj, S.wSubjAll)) && (S.wFilt === 'all' || (S.wFilt === 'starred' ? STAR.has(e.k) : status(e) === S.wFilt))));
   WLIST = list;
   const W = S.zw, veil = (on, html) => (on ? html : `<span class="veil">${html}</span>`);
   const row = e => {
     const st = status(e), tag = st === 'known' ? '<span class="wtag k">Known</span>' : st === 'difficult' ? '<span class="wtag d">Difficult</span>' : st === 'learning' ? '<span class="wtag">Learning</span>' : '<span class="wtag"></span>';
-    return `<div class="wr${SEL.has(e.k) ? ' picked' : ''}" data-k="${esc(e.k)}"><span class="ck"></span><button class="star${STAR.has(e.k) ? ' on' : ''}" aria-label="Star">${STAR.has(e.k) ? '★' : '☆'}</button><div class="wm"><div class="wt zh">${veil(W.ch, esc(e.th))}</div><div class="wd">${veil(W.py, esc(e.ro))}</div><div class="we">${veil(W.en, esc(e.en))}</div></div>${tag}${W.au ? '<button class="say" aria-label="Play">🔊</button>' : ''}</div>`;
+    const zk = ZK[e.k], mem = zk && zk.mem ? `<span class="wmem m-${zk.mem}">${MEM_SHORT[zk.mem]}</span>` : '';
+    return `<div class="wr${SEL.has(e.k) ? ' picked' : ''}" data-k="${esc(e.k)}"><span class="ck"></span><button class="star${STAR.has(e.k) ? ' on' : ''}" aria-label="Star">${STAR.has(e.k) ? '★' : '☆'}</button><div class="wm"><div class="wt zh">${veil(W.ch, esc(e.th))}</div><div class="wd">${veil(W.py, esc(e.ro))}${mem}</div><div class="we">${veil(W.en, esc(dispEn(e)))}</div></div>${tag}${W.au ? '<button class="say" aria-label="Play">🔊</button>' : ''}</div>` + (ZXOPEN === e.k ? zxHTML(e) : '');
   };
   const wl = $('#wList');
   wl.className = 'wlist es' + (selMode ? ' sel' : '');
@@ -1174,7 +1255,7 @@ function drawWordsES() {
     const st = status(e), tag = e.excl ? `<button class="wtag txtbtn" data-restore="${esc(e.xw)}">Restore</button>` : st === 'known' ? '<span class="wtag k">Known</span>' : st === 'difficult' ? '<span class="wtag d">Difficult</span>' : st === 'learning' ? '<span class="wtag">Learning</span>' : '<span class="wtag"></span>';
     const bits = [];
     bits.push(`<div class="wt es">${veil(W.es, esc(e.th))}</div>`);
-    bits.push(`<div class="we">${veil(W.en, esc(e.en))}</div>`);
+    bits.push(`<div class="we">${veil(W.en, esc(dispEn(e)))}</div>`);
     if (e.ro) bits.push(`<div class="wd">${veil(W.d, esc(e.ro))}</div>`);
     if (e.syn.length) bits.push(`<div class="wsyn">${veil(W.syn, '≈ ' + esc(e.syn.join(', ')))}</div>`);
     if (e.ant.length) bits.push(`<div class="want">${veil(W.ant, '≠ ' + esc(e.ant.join(', ')))}</div>`);
@@ -1197,7 +1278,7 @@ function drawWords() {
   WLIST = list;
   const row = e => {
     const st = status(e), tag = st === 'known' ? '<span class="wtag k">Known</span>' : st === 'difficult' ? '<span class="wtag d">Difficult</span>' : st === 'learning' ? '<span class="wtag">Learning</span>' : '<span class="wtag"></span>';
-    return `<div class="wr${SEL.has(e.k) ? ' picked' : ''}" data-k="${esc(e.k)}"><span class="ck"></span><button class="star${STAR.has(e.k) ? ' on' : ''}" aria-label="Star">${STAR.has(e.k) ? '★' : '☆'}</button><div class="wm"><div class="wt">${esc(e.th)}</div><div class="we">${esc(e.en)}</div><div class="wro">${esc(e.ro)}</div></div>${tag}<button class="say" aria-label="Play">🔊</button></div>`;
+    return `<div class="wr${SEL.has(e.k) ? ' picked' : ''}" data-k="${esc(e.k)}"><span class="ck"></span><button class="star${STAR.has(e.k) ? ' on' : ''}" aria-label="Star">${STAR.has(e.k) ? '★' : '☆'}</button><div class="wm"><div class="wt">${esc(e.th)}</div><div class="we">${esc(dispEn(e))}</div><div class="wro">${esc(e.ro)}</div></div>${tag}<button class="say" aria-label="Play">🔊</button></div>`;
   };
   const ver = list.filter(e => e.ver), unv = list.filter(e => !e.ver);
   const wl = $('#wList');
@@ -1649,7 +1730,23 @@ function bind() {
   $('#wCats').addEventListener('click', ev => { const b = ev.target.closest('[data-v]'); if (!b) return; S.wCat = b.dataset.v; saveS(); renderWords(); });
   $('#wFilt').addEventListener('click', ev => { const b = ev.target.closest('[data-v]'); if (!b) return; if (b.dataset.v === 'ro') S.showRo = S.showRo ? 0 : 1; else S.wFilt = b.dataset.v; saveS(); renderWords(); });
   $('#wSelect').addEventListener('click', () => { selMode = !selMode; drawWords(); });
+  if (ZH) {
+    $('#wReview').hidden = false;
+    $('#wReview').addEventListener('click', () => { revMode = !revMode; ZXOPEN = ''; renderWords(); });
+    $('#wRev').addEventListener('click', ev => {
+      const R = S.zRev = Object.assign({ mem: 'all', ab: {} }, S.zRev); R.ab = Object.assign({}, R.ab);
+      const m = ev.target.closest('[data-rm]'), a = ev.target.closest('[data-ra]');
+      if (m) R.mem = m.dataset.rm; else if (a) { const f = a.dataset.ra, w = R.ab[f] || 0; R.ab[f] = w === 0 ? 1 : w === 1 ? -1 : 0; } else return;
+      saveS(); renderWords();
+    });
+    $('#laterDrawer').addEventListener('click', ev => {
+      if (ev.target.closest('[data-laterpick]')) { S.wLater = 'abstract'; saveS(); renderWords(); }
+      if (ev.target.closest('[data-laterpick]') || ev.target.closest('[data-laterclose]') || ev.target.id === 'laterDrawer') $('#laterDrawer').hidden = true;
+    });
+  }
   $('#wSubj').addEventListener('click', ev => {
+    if (ZH && ev.target.closest('[data-later]')) { const n = V.filter(e => e.subj.includes('abstract')).length; $('#laterN').textContent = n + ' words'; $('#laterDrawer').hidden = false; return; }
+    if (ZH && ev.target.closest('[data-laterx]')) { S.wLater = ''; saveS(); renderWords(); return; }
     if (ev.target.closest('[data-wsall]')) { S.wSubjAll = S.wSubjAll ? 0 : 1; saveS(); renderWords(); return; }
     const b = ev.target.closest('[data-ws]'); if (!b) return; const a = S.wSubj, v = b.dataset.ws, i = a.indexOf(v); if (i >= 0) a.splice(i, 1); else a.push(v); saveS(); renderWords();
   });
@@ -1658,12 +1755,21 @@ function bind() {
   $('#wList').addEventListener('click', ev => {
     const page = ev.target.closest('[data-wpage]');
     if (page) { wordPage += Number(page.dataset.wpage); drawWords(); return; }
+    const zx = ZH && ev.target.closest('.wx');
+    if (zx) {
+      const k = zx.dataset.k, b = ev.target.closest('button'); if (!b) { if (ev.target.closest('summary')) setTimeout(() => { S.zxOpen = zx.querySelector('details').open ? 1 : 0; saveS(); }, 0); return; }
+      if (b.dataset.ab) { const f = b.dataset.ab; zkSet(k, f, zkGet(k)[f] ? 0 : 1); }
+      else if (b.dataset.mem) { zkSet(k, 'mem', zkGet(k).mem === b.dataset.mem ? 0 : b.dataset.mem); }
+      else if (b.dataset.zx) { const f = b.dataset.zx === 'py' ? 'zxPy' : 'zxEn'; S[f] = S[f] === 0 ? 1 : 0; S.zxOpen = 1; saveS(); }
+      const y = $('#wList').scrollTop; drawWords(); $('#wList').scrollTop = y; return;
+    }
     const r = ev.target.closest('.wr'); if (!r) return;
     const k = r.dataset.k, e = BYK.get(k);
     if (ev.target.closest('.say')) { if (e) say(e.th); return; }
     if (ev.target.closest('.star')) { const b = ev.target.closest('.star'); if (STAR.has(k)) STAR.delete(k); else STAR.add(k); saveStars(); b.classList.toggle('on', STAR.has(k)); b.textContent = STAR.has(k) ? '★' : '☆'; return; }
     if (ES && ev.target.closest('[data-restore]')) { const w = ev.target.closest('[data-restore]').dataset.restore; if (!S.restored.includes(w)) S.restored.push(w); saveS(); rebuildVocab(); toast('Restored: ' + w); drawWords(); return; }
     if (selMode) { if (SEL.has(k)) SEL.delete(k); else SEL.add(k); saveSel(); r.classList.toggle('picked', SEL.has(k)); updateWordDock(); }
+    else if (ZH) { ZXOPEN = ZXOPEN === k ? '' : k; const y = $('#wList').scrollTop; drawWords(); $('#wList').scrollTop = y; }
     else if (ES) r.classList.toggle('peek');
   });
   $('#wGo').addEventListener('click', () => {
@@ -1705,7 +1811,7 @@ function renderDone(sum, ses) {
   $('#doneBody').innerHTML = `
   <div class="kpis">${kp(sum.acc + '%', 'accuracy')}${kp(sum.cpm, 'correct / min')}${kp(fmtS(sum.med), 'median correct')}</div>
   <div class="kpis">${kp(sum.ok + '/' + sum.n, 'correct')}${kp(sum.best, 'best streak')}${kp(sum.guess, 'too-fast misses')}</div>
-  <div class="lbl">Missed · ${missed.length}</div><div class="list">${missed.map(e => `<div class="row"><span class="th">${esc(e.th)}</span><div class="grow">${esc(e.en)}<div class="sub">${esc(e.ro)}</div></div><button class="star${STAR.has(e.k) ? ' on' : ''}" data-dstar="${esc(e.k)}" aria-label="Star">${STAR.has(e.k) ? '★' : '☆'}</button></div>`).join('') || '<div class="row"><div class="grow sub">None. Clean run.</div></div>'}</div>
+  <div class="lbl">Missed · ${missed.length}</div><div class="list">${missed.map(e => `<div class="row"><span class="th">${esc(e.th)}</span><div class="grow">${esc(dispEn(e))}<div class="sub">${esc(e.ro)}</div></div><button class="star${STAR.has(e.k) ? ' on' : ''}" data-dstar="${esc(e.k)}" aria-label="Star">${STAR.has(e.k) ? '★' : '☆'}</button></div>`).join('') || '<div class="row"><div class="grow sub">None. Clean run.</div></div>'}</div>
   <div class="lbl">Measured speed</div><div class="list"><div class="row"><div class="grow">Tap → green/red</div><div class="num">${fmtMs(sum.inp)} (p95 ${fmtMs(sum.inp95)})</div></div><div class="row"><div class="grow">Next question drawn</div><div class="num">${fmtMs(sum.rnd)} (p95 ${fmtMs(sum.rnd95)})</div></div></div>`;
   $('#doneBody').onclick = ev => { const b = ev.target.closest('[data-dstar]'); if (!b) return; const k = b.dataset.dstar; if (STAR.has(k)) STAR.delete(k); else STAR.add(k); saveStars(); b.classList.toggle('on', STAR.has(k)); b.textContent = STAR.has(k) ? '★' : '☆'; };
   $('#btnMissed').disabled = !missed.length;
@@ -1773,7 +1879,7 @@ function init() {
   if (document.fonts && document.fonts.load) document.fonts.load('40px "Noto Sans Thai Looped"', 'ก').then(detectFonts, detectFonts); else detectFonts();
   setupUpdates();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  window.TPA = { LANG, setLang, zvis, refreshZH, V: () => V, S: () => S, ST: () => ST, HIST: () => HIST, state: () => state, Q: () => Q, SES: () => SES, STAR: () => STAR, SEL: () => SEL, startSession, answer, flip, grade, submitTyped, advance, finish, show, makeOptions, typedOk, quizPool, importVocab, mergeBackup };
+  window.TPA = { LANG, setLang, zvis, refreshZH, V: () => V, S: () => S, ST: () => ST, HIST: () => HIST, state: () => state, Q: () => Q, SES: () => SES, STAR: () => STAR, SEL: () => SEL, ZK: () => ZK, BYK: () => BYK, WLIST: () => WLIST, CUR: () => CUR, zkSet, drawWords, setZX: k => { ZXOPEN = k; drawWords(); }, startSession, answer, flip, grade, submitTyped, advance, finish, show, makeOptions, typedOk, quizPool, importVocab, mergeBackup };
 }
 init();
 })();

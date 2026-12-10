@@ -259,3 +259,23 @@ html[data-app=zh] .appmark{font-size:18px}
 .packcard b{font-size:17px}.packcard p{color:var(--tx2);font-size:14px;margin:6px 0 12px;line-height:1.4}
 .packcard .go{width:100%}
 .zpic{width:min(46vw,220px);height:min(46vw,220px);object-fit:cover;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+
+/* ---------- Chinese 2.5: larger characters, word details, review, later menu ---------- */
+[data-lang=zh] .wt.zh{font-size:52px;line-height:1.2}
+[data-lang=zh] .word:lang(zh):not(.sent){font-size:min(calc(var(--wf,1) * clamp(144px,44vw,320px)),calc(88vw / var(--zn,1)))}
+@media (max-height:600px){[data-lang=zh] .word:lang(zh):not(.sent){font-size:min(calc(var(--wf,1) * clamp(104px,30vh,220px)),calc(88vw / var(--zn,1)))}}
+.wmem{font-size:11px;margin-left:8px;padding:1px 6px;border-radius:8px;border:1px solid var(--line);color:var(--tx2)}
+.wmem.m-active{color:var(--ok)}.wmem.m-unk{color:var(--bad)}
+.wx{background:var(--panel);border-bottom:1px solid var(--line);padding:6px 12px 12px 50px;display:flex;flex-direction:column;gap:6px}
+.wxm{font-size:14px;color:var(--tx2)}
+.wxv summary{font-size:14px;color:var(--acc);cursor:pointer;padding:4px 0}
+.wxt{display:flex;gap:6px;margin:4px 0}
+.wxs{display:flex;gap:10px;align-items:flex-start;padding:4px 0}.wxl{font-size:11px;color:var(--tx2);min-width:50px;padding-top:6px}
+.wxs .zh{font-size:20px}.wxp{font-size:13px;color:var(--acc2)}.wxe{font-size:13px;color:var(--tx2)}
+.wxh{font-size:11px;color:var(--tx2);text-transform:none;margin-top:2px}
+.wxa{display:flex;flex-wrap:wrap;gap:6px}.wxa .chip{min-height:32px;font-size:13px}
+.wxmem{display:flex}.wxmem button{flex:1;font-size:12px;padding:6px 2px}
+#wRev{flex-direction:column;gap:6px;overflow:visible}#wRev .rrow{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}#wRev .rrow .chip{flex:none}
+#laterDrawer{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45)}
+#laterDrawer .ldp{position:absolute;top:0;right:0;bottom:0;width:min(300px,82vw);background:var(--panel);padding:calc(env(safe-area-inset-top) + 12px) 14px 14px;display:flex;flex-direction:column;gap:10px;border-left:1px solid var(--line)}
+.ldh{display:flex;align-items:center;justify-content:space-between}

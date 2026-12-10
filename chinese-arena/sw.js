@@ -1,6 +1,6 @@
 /* Offline cache. Bump VERSION on every deploy so phones pick up the new files. */
-const VERSION = 'ca-2.4.0';
-const FILES = ['./', 'index.html', 'app.css', 'app.js', 'vocab.js', 'public-vocab.js', 'vocabulary-sources.html', 'private-data.js', 'manifest.webmanifest', 'NotoSansThai.woff2', 'NotoSansThaiLooped.woff2',
+const VERSION = 'ca-2.5.0';
+const FILES = ['./', 'index.html', 'app.css', 'app.js', 'vocab.js', 'public-vocab.js', 'verb-forms.js', 'vocabulary-sources.html', 'private-data.js', 'manifest.webmanifest', 'NotoSansThai.woff2', 'NotoSansThaiLooped.woff2',
   'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

@@ -1,7 +1,7 @@
 /* Thai Arena. Vanilla JS, no build step. */
 'use strict';
 (() => {
-const APP_V = '2.5.0-zh';
+const APP_V = '2.6.0-zh';
 const APP_ID = 'chinese-arena';
 /* Each language has its own progress. */
 const LANG = 'zh'; /* Chinese Arena is a standalone app: its language is fixed. */
@@ -117,6 +117,8 @@ const saveStars = () => store.set('stars', [...STAR]);
 let ZK = ZH ? store.get('zknow', {}) : {};
 const saveZK = () => store.set('zknow', ZK);
 if (ZH && !S.zSimp1) { S.script = 'simp'; S.zSimp1 = 1; saveS(); }
+/* 2.6: once, clear leftover list filters from earlier builds (they could hide every word); display choices are kept */
+if (ZH && !S.z26) { S.wFilt = 'all'; S.wSubj = []; S.wSubjAll = 0; S.wLater = ''; S.wCat = S.wCat || 'all'; S.z26 = 1; saveS(); }
 const saveSel = () => store.set('sel', [...SEL]);
 
 /* ---------------- vocabulary model ---------------- */
@@ -1095,7 +1097,7 @@ function renderQuiz() {
 }
 
 function subjChips(sel, attr) {
-  return ES_SUBJ.filter(s => !(ZH && s.id === 'abstract')).map(s => `<button class="chip ichip${sel.includes(s.id) ? ' on' : ''}" ${attr}="${s.id}">${subjIcon(s.id)}${esc(s.label)}</button>`).join('');
+  return ES_SUBJ.map(s => `<button class="chip ichip${sel.includes(s.id) ? ' on' : ''}" ${attr}="${s.id}">${subjIcon(s.id)}${esc(s.label)}</button>`).join('');
 }
 function renderQuizES(seg, T, nStar, nSel) {
   const q = S.quiz, nDiff = counts().diff.length;
@@ -1190,19 +1192,29 @@ function revChips() {
 }
 function renderWordsZH() {
   $('#wCats').innerHTML = [['all', 'All', '']].concat(MAIN).map(([k, l, z]) => `<button data-v="${k}" class="${S.wCat === k ? 'on' : ''}">${l}${z ? ' <small>' + z + '</small>' : ''}</button>`).join('');
-  $('#wSubj').hidden = !ES_SUBJ.length || revMode;
-  $('#wSubj').innerHTML = S.wLater ? `<button class="chip ichip on" data-laterx>${subjIcon('abstract')}Ideas and reasoning ✕</button><span class="note">Later study</span>`
-    : subjChips(S.wSubj, 'data-ws') + '<button class="chip" data-later aria-label="Later study">☰ Later</button>';
-  $('#wVis').hidden = false;
-  $('#wFilt').hidden = revMode; $('#wRev').hidden = !revMode;
-  $('#wReview').textContent = revMode ? 'Words' : 'Review'; $('#wTitle').textContent = revMode ? 'Review' : 'Words';
-  if (revMode) $('#wRev').innerHTML = revChips();
+  $('#wSubj').innerHTML = `<button class="chip${S.wSubj.length ? '' : ' on'}" data-ws="">All categories</button>` + subjChips(S.wSubj, 'data-ws');
+  $('#wRev').hidden = !revMode;
+  $('#wReview').textContent = revMode ? '‹ Words' : 'Review'; $('#wTitle').textContent = revMode ? 'Review' : 'Words';
+  $('#wMenuBtn').hidden = revMode;
+  if (revMode) $('#wRev').innerHTML = revChips() + '<div class="rrow"><button class="chip" data-wreset>Reset review filters</button></div>';
   $('#wFilt').innerHTML = [['all', 'All'], ['starred', '★ Starred'], ['known', 'Known'], ['learning', 'Learning'], ['difficult', 'Difficult'], ['new', 'New']].map(([k, l]) => `<button class="chip${S.wFilt === k ? ' on' : ''}" data-v="${k}">${l}</button>`).join('');
   $('#wVis').innerHTML = [['ch', S.script === 'trad' ? '漢字' : '汉字'], ['py', 'Pīnyīn'], ['en', 'English'], ['au', 'Audio']].map(([k, l]) => `<button class="chip vis${S.zw[k] ? ' on' : ''}" data-zw="${k}">${S.zw[k] ? '◉' : '○'} ${l}</button>`).join('') +
     `<button class="chip" data-zsc>${S.script === 'trad' ? '繁體 Traditional' : '简体 Simplified'}</button>`;
   $('#wSearch').placeholder = 'Search 汉字, pinyin or English';
+  $('#wDeck').textContent = V.length.toLocaleString() + ' words in this deck' + (window.PRIVATE_WORDS_READY ? ' (your private file)' : '') + '. Filters, category and display settings are remembered.';
   drawWords();
 }
+/* everything that can hide words or information is listed here, with one Reset */
+function activeFilters() {
+  const out = [];
+  if (revMode) return out;
+  if (S.wFilt !== 'all') out.push({ starred: '★ Starred', known: 'Known', learning: 'Learning', difficult: 'Difficult', new: 'New' }[S.wFilt] || S.wFilt);
+  if (S.wSubj.length) out.push(S.wSubj.map(id => (SUBJ[id] || {}).label || id).join(', '));
+  const hid = [['ch', '汉字'], ['py', 'pinyin'], ['en', 'English']].filter(([k]) => !S.zw[k]).map(([, l]) => l);
+  if (hid.length) out.push(hid.join(' + ') + ' hidden');
+  return out;
+}
+function resetWordFilters() { S.wFilt = 'all'; S.wSubj = []; S.wSubjAll = 0; S.wCat = 'all'; S.wLater = ''; S.zw = Object.assign({}, DEF.zw); saveS(); $('#wSearch').value = ''; renderWords(); }
 let wordPage = 0, wordQuery = '';
 function pageWords(list, render) {
   const key = JSON.stringify([$('#wSearch').value, S.wCat, S.wFilt, S.wSubj, S.wSubjAll]);
@@ -1218,10 +1230,12 @@ function pageWords(list, render) {
 }
 function drawWordsZH() {
   const raw = $('#wSearch').value.trim().toLowerCase(), qb = isHan(raw) ? raw : pyBare(raw) || raw;
-  const later = e => e.subj.includes('abstract');
   let list = V.filter(e => (S.wCat === 'all' || e.pos === S.wCat) && (!raw || e.q.includes(raw) || (!isHan(raw) && e.q.includes(qb))) && (revMode ? revMatch(e) :
-    (S.wLater ? later(e) : !later(e) && subjMatch(e, S.wSubj, S.wSubjAll)) && (S.wFilt === 'all' || (S.wFilt === 'starred' ? STAR.has(e.k) : status(e) === S.wFilt))));
+    (!S.wSubj.length || S.wSubj.some(id => e.subj.includes(id))) && (S.wFilt === 'all' || (S.wFilt === 'starred' ? STAR.has(e.k) : status(e) === S.wFilt))));
   WLIST = list;
+  const act = activeFilters();
+  $('#wActive').hidden = !act.length;
+  $('#wActive').innerHTML = act.length ? `<span>${esc(act.join(' · '))}</span><button class="txtbtn" data-wreset>Reset</button>` : '';
   const W = S.zw, veil = (on, html) => (on ? html : `<span class="veil">${html}</span>`);
   const row = e => {
     const st = status(e), tag = st === 'known' ? '<span class="wtag k">Known</span>' : st === 'difficult' ? '<span class="wtag d">Difficult</span>' : st === 'learning' ? '<span class="wtag">Learning</span>' : '<span class="wtag"></span>';
@@ -1230,8 +1244,19 @@ function drawWordsZH() {
   };
   const wl = $('#wList');
   wl.className = 'wlist es' + (selMode ? ' sel' : '');
-  wl.innerHTML = pageWords(list, row);
+  const key = JSON.stringify([raw, S.wCat, S.wFilt, S.wSubj, revMode, S.zRev]);
+  if (key !== WKEY) { WKEY = key; WLIM = 120; wl.scrollTop = 0; }
+  ZROW = row;
+  wl.innerHTML = list.length ? list.slice(0, WLIM).map(row).join('') + (list.length > WLIM ? `<p class="note wmore">${WLIM.toLocaleString()} of ${list.length.toLocaleString()} · scroll for more</p>` : `<p class="note wmore">${list.length.toLocaleString()} word${list.length === 1 ? '' : 's'}</p>`)
+    : `<div class="wempty"><p class="note">No words match${act.length || raw || S.wCat !== 'all' ? ' these filters' : ''}.</p>${act.length || raw || S.wCat !== 'all' ? '<button class="go alt" data-wreset>Reset filters</button>' : ''}</div>`;
   updateWordDock();
+}
+let WKEY = '', WLIM = 120, ZROW = null;
+function moreWords() {   /* append the next rows when the list is scrolled near its end */
+  const wl = $('#wList'); if (!ZH || !ZROW || WLIM >= WLIST.length) return;
+  const from = WLIM; WLIM = Math.min(WLIST.length, WLIM + 200);
+  const tail = wl.querySelector('.wmore'); if (tail) tail.remove();
+  wl.insertAdjacentHTML('beforeend', WLIST.slice(from, WLIM).map(ZROW).join('') + (WLIST.length > WLIM ? `<p class="note wmore">${WLIM.toLocaleString()} of ${WLIST.length.toLocaleString()} · scroll for more</p>` : `<p class="note wmore">${WLIST.length.toLocaleString()} words</p>`));
 }
 function renderWordsES() {
   if (ZH) return renderWordsZH();
@@ -1739,14 +1764,16 @@ function bind() {
       if (m) R.mem = m.dataset.rm; else if (a) { const f = a.dataset.ra, w = R.ab[f] || 0; R.ab[f] = w === 0 ? 1 : w === 1 ? -1 : 0; } else return;
       saveS(); renderWords();
     });
-    $('#laterDrawer').addEventListener('click', ev => {
-      if (ev.target.closest('[data-laterpick]')) { S.wLater = 'abstract'; saveS(); renderWords(); }
-      if (ev.target.closest('[data-laterpick]') || ev.target.closest('[data-laterclose]') || ev.target.id === 'laterDrawer') $('#laterDrawer').hidden = true;
-    });
+    $('#wMenuBtn').addEventListener('click', () => { renderWords(); $('#wMenu').hidden = false; });
+    $('#wMenu').addEventListener('click', ev => { if (ev.target.closest('[data-menuclose]') || ev.target.id === 'wMenu') $('#wMenu').hidden = true; });
+    $('#wReset').addEventListener('click', () => { resetWordFilters(); $('#wMenu').hidden = true; });
+    document.addEventListener('click', ev => { if (ev.target.closest('[data-wreset]')) { if (revMode) { S.zRev = { mem: 'all', ab: {} }; saveS(); renderWords(); } else resetWordFilters(); } });
+    $('#wList').addEventListener('scroll', () => { const wl = $('#wList'); if (wl.scrollTop + wl.clientHeight > wl.scrollHeight - 900) moreWords(); }, { passive: true });
+    if (S.wLater) { S.wLater = ''; saveS(); }
+    $('#wSearch').value = '';
   }
   $('#wSubj').addEventListener('click', ev => {
-    if (ZH && ev.target.closest('[data-later]')) { const n = V.filter(e => e.subj.includes('abstract')).length; $('#laterN').textContent = n + ' words'; $('#laterDrawer').hidden = false; return; }
-    if (ZH && ev.target.closest('[data-laterx]')) { S.wLater = ''; saveS(); renderWords(); return; }
+    if (ZH) { const b = ev.target.closest('[data-ws]'); if (!b) return; const v = b.dataset.ws; S.wSubj = !v || S.wSubj.length === 1 && S.wSubj[0] === v ? [] : [v]; S.wSubjAll = 0; saveS(); renderWords(); return; }
     if (ev.target.closest('[data-wsall]')) { S.wSubjAll = S.wSubjAll ? 0 : 1; saveS(); renderWords(); return; }
     const b = ev.target.closest('[data-ws]'); if (!b) return; const a = S.wSubj, v = b.dataset.ws, i = a.indexOf(v); if (i >= 0) a.splice(i, 1); else a.push(v); saveS(); renderWords();
   });
@@ -1865,7 +1892,7 @@ function init() {
   bind();
   const openLinkedScreen = () => {
     const screen = location.hash.slice(1);
-    if (CUR !== 'play') show(['home', 'words', 'settings', 'quiz', 'progress'].includes(screen) ? screen : 'home');
+    if (CUR !== 'play') show(['home', 'words', 'settings', 'quiz', 'progress'].includes(screen) ? screen : ZH ? 'words' : 'home');
   };
   openLinkedScreen();
   window.addEventListener('hashchange', openLinkedScreen);

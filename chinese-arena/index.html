@@ -36,14 +36,12 @@
 </section>
 
 <section id="words" class="scr">
-  <header class="top"><h1 id="wTitle">Words</h1><button class="txtbtn" id="wReview" hidden>Review</button><button class="txtbtn" id="wSelect">Select</button></header>
+  <header class="top"><h1 id="wTitle">Words</h1><button class="txtbtn" id="wReview" hidden>Review</button><button class="txtbtn" id="wSelect">Select</button><button class="icon" id="wMenuBtn" aria-label="Filters and display">☰</button></header>
   <div class="wtools">
     <div class="seg cats" id="wCats"></div>
-    <div class="chips" id="wSubj" hidden></div>
-    <input id="wSearch" type="search" placeholder="Search Thai, English or roman" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <div class="chips" id="wFilt"></div>
+    <input id="wSearch" type="search" placeholder="Search 汉字, pinyin or English" autocomplete="off" autocapitalize="off" spellcheck="false">
     <div class="chips" id="wRev" hidden></div>
-    <div class="chips" id="wVis" hidden></div>
+    <div id="wActive" hidden></div>
   </div>
   <div class="wlist" id="wList"></div>
   <div class="dock" id="wDock"><button class="go alt" id="wClear" hidden>Clear</button><button class="go" id="wGo">Practice</button></div>
@@ -100,7 +98,13 @@
 </nav>
 </div>
 <div id="toast" role="status"></div>
-<div id="laterDrawer" hidden><aside class="ldp" aria-label="Later study"><div class="ldh"><b>Later study</b><button class="icon" data-laterclose aria-label="Close">✕</button></div><button class="row" data-laterpick><div class="grow">Ideas and reasoning<div class="sub" id="laterN"></div></div>›</button><p class="note">Kept out of the main word list until you open it here.</p></aside></div>
+<div id="wMenu" hidden><aside class="ldp" aria-label="Filters and display"><div class="ldh"><b>Filters &amp; display</b><button class="icon" data-menuclose aria-label="Close">✕</button></div>
+  <div class="lbl">Show</div><div class="chips" id="wFilt"></div>
+  <div class="lbl">Category</div><div class="chips" id="wSubj"></div>
+  <div class="lbl">Display</div><div class="chips" id="wVis"></div>
+  <button class="go alt" id="wReset">Reset filters</button>
+  <p class="note" id="wDeck"></p>
+</aside></div>
 <input type="file" id="fileVocab" accept=".csv,.tsv,.txt,.md,.markdown,.xlsx,.json" multiple hidden>
 <input type="file" id="fileBackup" accept=".json,application/json" hidden>
 <input type="file" id="privateRecoveryFile" accept=".json,application/json" hidden onchange="window.importPrivateWords(this)">
